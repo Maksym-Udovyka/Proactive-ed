@@ -155,3 +155,44 @@ export function groupTimeline(items) {
         return { key: key, items: groups.get(key).sort(compareInDay) };
     });
 }
+
+/* ---------- прогрес ---------- */
+
+export const TASK_STATUS_LABELS = {
+    not_started: "Не розпочато",
+    in_progress: "У процесі",
+    done: "Виконано",
+    postponed: "Відкладено"
+};
+
+export const GOAL_METRIC_LABELS = {
+    study_hours: "Години навчання",
+    completed_sessions: "Виконані заняття",
+    completed_tasks: "Виконані завдання",
+    completion_percent: "Відсоток виконання"
+};
+
+export const GOAL_STATE_LABELS = {
+    in_progress: "У процесі",
+    achieved: "Досягнуто",
+    overdue: "Прострочено"
+};
+
+export function formatNumber(value) {
+    return Number(value).toLocaleString("uk-UA", { maximumFractionDigits: 2 });
+}
+
+/* Значення цілі з одиницею виміру */
+export function formatGoalValue(metric, value) {
+    const text = formatNumber(value);
+    if (metric === "study_hours") return text + " год";
+    if (metric === "completion_percent") return text + "%";
+    return text;
+}
+
+/* "6 листопада, 10:00" */
+export function formatDateTime(iso) {
+    const date = new Date(iso);
+    return date.toLocaleDateString("uk-UA", { day: "numeric", month: "long" }) +
+        ", " + formatTime(iso);
+}

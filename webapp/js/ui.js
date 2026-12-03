@@ -157,6 +157,9 @@ export function friendlyError(error) {
     if (error.status === 404) return "Не знайдено. Можливо, це вже видалено.";
     if (error.status === 409) {
         const text = error.message || "";
+        if (text.indexOf("not started") !== -1) return "Заняття ще не почалося.";
+        if (text.indexOf("not happened") !== -1) return "Цю подію можна позначити лише з її дати.";
+        if (text.indexOf("Already marked") !== -1) return "Уже позначено виконаним.";
         if (text.indexOf("own plan") !== -1) return "Це ваш власний план.";
         if (text.indexOf("already a member") !== -1) return "Ви вже є учасником цього плану.";
         if (text.indexOf("already been used") !== -1) return "Це запрошення вже використано.";

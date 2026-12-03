@@ -1,0 +1,47 @@
+# Dev-настройки. Подхватывается автоматически вместе с docker-compose.yaml.
+services:
+  auth:
+    ports:
+      - "8001:8001"
+    environment:
+      LOG_LEVEL: DEBUG
+    develop:
+      watch:
+        # Изменили код: файлы копируются в контейнер, сервис перезапускается
+        - action: sync+restart
+          path: ./services/auth/app
+          target: /app/app
+          ignore:
+            - __pycache__/
+            - "*.pyc"
+        # Изменили зависимости: образ пересобирается
+        - action: rebuild
+          path: ./services/auth/requirements.txt
+
+  planning:
+    ports:
+      - "8002:8002"
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./services/planning/app
+          target: /app/app
+          ignore:
+            - __pycache__/
+            - "*.pyc"
+        - action: rebuild
+          path: ./services/planning/requirements.txt
+
+  progress:
+    ports:
+      - "8003:8003"
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./services/progress/app
+          target: /app/app
+          ignore:
+            - __pycache__/
+            - "*.pyc"
+        - action: rebuild
+          path: ./services/progress/requirements.txt

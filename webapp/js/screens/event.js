@@ -6,6 +6,7 @@ import {
     ICONS, back, beginScreen, confirmDialog, emptyHtml, friendlyError, haptic,
     isCurrent, render, setBusy, setTitle, showError, showLoading, showToast
 } from "../ui.js";
+import { mountCompletion } from "../completion.js";
 
 function formHtml(event, editing) {
     const options = Object.keys(EVENT_LABELS).map(function (key) {
@@ -71,7 +72,8 @@ export async function showEventForm(params) {
         description: ""
     };
 
-    render(formHtml(initial, editing));
+    render((editing ? '<div id="completionBox"></div>' : "") + formHtml(initial, editing));
+    if (editing) mountCompletion("event", params.eventId, screen);
 
     const form = document.getElementById("eventForm");
     const titleInput = document.getElementById("eTitle");

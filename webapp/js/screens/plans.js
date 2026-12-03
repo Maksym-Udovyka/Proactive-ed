@@ -4,7 +4,8 @@ import { planning } from "../api.js";
 import { ROLE_LABELS, escapeHtml } from "../format.js";
 import {
     ICONS, back, beginScreen, confirmDialog, emptyHtml, friendlyError, go, haptic,
-    isCurrent, render, setBusy, setFab, setTitle, showError, showLoading, showToast
+    isCurrent, render, setBusy, setFab, setHeaderAction, setTitle, showError,
+    showLoading, showToast
 } from "../ui.js";
 
 /* ---------- Список планів ---------- */
@@ -48,6 +49,9 @@ export async function showPlans() {
             .addEventListener("click", function () { go("#/plan/new"); });
     } else {
         render('<div class="plan-list">' + plans.map(planCard).join("") + "</div>");
+    }
+    if (plans.length > 0) {
+        setHeaderAction("Прогрес", function () { go("#/summary"); });
     }
     setFab(function () { go("#/plan/new"); }, "Створити план");
 }

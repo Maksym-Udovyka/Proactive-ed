@@ -1,6 +1,6 @@
 /* Екран плану: опис, вкладки «Хронологія / Заняття / Події». */
 
-import { planning } from "../api.js";
+import { planning, progress } from "../api.js";
 import {
     ACTIVITY_LABELS, EVENT_LABELS, ROLE_LABELS, escapeHtml,
     formatDayHeading, formatDuration, formatTimeRange, groupTimeline
@@ -9,6 +9,7 @@ import {
     ICONS, beginScreen, emptyHtml, friendlyError, go, isCurrent, render,
     setFab, setHeaderAction, setTitle, showError, showLoading
 } from "../ui.js";
+import { barHtml } from "../widgets.js";
 
 const tg = window.Telegram && window.Telegram.WebApp;
 
@@ -19,36 +20,43 @@ let lastTab = "timeline";
 
 /* ---------- Елементи списку ---------- */
 
-function sessionItem(session, owner) {
+const DONE_MARK = '<span class="done-mark">✓ Виконано</span>';
+
+function sessionItem(session, owner, done) {
     const times = formatTimeRange(session.start_time, session.duration_minutes).split("–");
     const tag = owner ? "a" : "div";
     const href = owner ? ' href="#/session/' + session.study_session_id + '/edit"' : "";
-    return `<${tag} class="item item-session"${href}>
+    return `<${tag} class="item item-session${done ? " item-done" : ""}"${href}>
         <div class="item-time">${escapeHtml(times[0])}<br>${escapeHtml(times[1])}</div>
         <div class="item-body">
             <span class="item-title">${escapeHtml(session.title)}</span>
             <span class="chip">${escapeHtml(ACTIVITY_LABELS[session.activity_type] || session.activity_type)}</span>
             <span class="item-meta">${escapeHtml(formatDuration(session.duration_minutes))}</span>
+            ${done ? DONE_MARK : ""}
         </div>
     </${tag}>`;
 }
 
-function eventItem(event, owner) {
+function eventItem(event, owner, done) {
     const tag = owner ? "a" : "div";
     const href = owner ? ' href="#/event/' + event.event_id + '/edit"' : "";
-    return `<${tag} class="item item-event"${href}>
+    return `<${tag} class="item item-event${done ? " item-done" : ""}"${href}>
         <div class="item-time">Подія</div>
         <div class="item-body">
             <span class="item-title">${escapeHtml(event.title)}</span>
             <span class="chip">${escapeHtml(EVENT_LABELS[event.event_type] || event.event_type)}</span>
             ${event.description ? `<span class="item-meta">${escapeHtml(event.description)}</span>` : ""}
+            ${done ? DONE_MARK : ""}
         </div>
     </${tag}>`;
 }
 
-function dayHtml(group, owner) {
+function dayHtml(group, owner, stats) {
     const items = group.items.map(function (item) {
-        return item.kind === "event" ? eventItem(item, owner) : sessionItem(item, owner);
+        if (item.kind === "event") {
+            return eventItem(item, owner, !!stats && stats.completed_event_ids.includes(item.event_id));
+        }
+        return sessionItem(item, owner, !!stats && stats.completed_session_ids.includes(item.study_session_id));
     }).join("");
     return `<section class="day">
         <h3 class="day-title">${escapeHtml(formatDayHeading(group.key))}</h3>
@@ -85,6 +93,16 @@ function addAction(tab, planId) {
     if (tab === "sessions") return function () { addSession(planId); };
     if (tab === "events") return function () { addEvent(planId); };
     return function () { chooseNew(planId); };
+}
+
+/* Картка-вхід на екран прогресу. Якщо сервіс прогресу недоступний,
+   план усе одно показується, а картка лишається звичайним посиланням. */
+function progressLink(planId, stats) {
+    const value = stats ? stats.overall.percent : null;
+    return `<a class="progress-card" href="#/plan/${planId}/progress">
+        <span class="progress-head"><span>Прогрес</span><span>${stats ? value + "%" : "›"}</span></span>
+        ${stats ? barHtml(value) : ""}
+    </a>`;
 }
 
 /* ---------- Малювання екрана ---------- */
@@ -124,7 +142,7 @@ function draw(state) {
             owner ? empty.button : ""
         );
     } else {
-        body = groupTimeline(shown).map(function (group) { return dayHtml(group, owner); }).join("");
+        body = groupTimeline(shown).map(function (group) { return dayHtml(group, owner, state.stats); }).join("");
     }
 
     /* НОВЕ: рядок-вхід на екран «Учасники» для всіх ролей */
@@ -134,6 +152,7 @@ function draw(state) {
             <span class="badge${owner ? " badge-owner" : ""}">${escapeHtml(ROLE_LABELS[plan.role] || plan.role)}</span>
             <a class="members-link" href="#/plan/${plan.plan_id}/members">Учасники</a>
         </div>
+        ${progressLink(plan.plan_id, state.stats)}
         <div class="tabs" role="tablist">${tabs}</div>
         ${body}
         ${owner ? "" : '<p class="readonly-note">Ви можете лише переглядати цей план.</p>'}
@@ -168,10 +187,16 @@ export async function showPlan(params) {
 
     let plan;
     let items;
+    let stats;
     try {
-        const result = await Promise.all([planning.getPlan(planId), planning.timeline(planId)]);
+        const result = await Promise.all([
+            planning.getPlan(planId),
+            planning.timeline(planId),
+            progress.plan(planId).catch(function () { return null; })
+        ]);
         plan = result[0];
         items = result[1];
+        stats = result[2];
     } catch (error) {
         if (!isCurrent(screen)) return;
         showError(friendlyError(error), function () { showPlan(params); });
@@ -183,5 +208,5 @@ export async function showPlan(params) {
     if (plan.role === "owner") {
         setHeaderAction("Змінити", function () { go("#/plan/" + planId + "/edit"); });
     }
-    draw({ plan: plan, items: items });
+    draw({ plan: plan, items: items, stats: stats });
 }

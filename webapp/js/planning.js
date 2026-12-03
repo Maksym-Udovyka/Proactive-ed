@@ -11,6 +11,15 @@
      #/plan/5/event/new          нова подія
      #/event/3/edit              редагування події
      #/invite/<токен>            вступ за запрошенням            (НОВЕ)
+     #/summary                   прогрес за всіма планами
+     #/plan/5/progress           прогрес плану
+     #/plan/5/history            історія виконання
+     #/plan/5/tasks              завдання плану
+     #/plan/5/task/new           нове завдання
+     #/task/7                    завдання
+     #/plan/5/goals              цілі плану
+     #/plan/5/goal/new           нова ціль
+     #/goal/3                    редагування цілі
 
    Екрани підвантажуються лише тоді, коли користувач на них переходить. */
 
@@ -33,6 +42,15 @@ const routes = [
     { re: /^\/session\/(\d+)\/edit$/, names: ["sessionId"], load: () => import("./screens/session.js"), fn: "showSessionForm" },
     { re: /^\/plan\/(\d+)\/event\/new$/, names: ["planId"], load: () => import("./screens/event.js"), fn: "showEventForm" },
     { re: /^\/event\/(\d+)\/edit$/, names: ["eventId"], load: () => import("./screens/event.js"), fn: "showEventForm" },
+    { re: /^\/summary$/, names: [], load: () => import("./screens/summary.js"), fn: "showSummary" },
+    { re: /^\/plan\/(\d+)\/progress$/, names: ["planId"], load: () => import("./screens/progress.js"), fn: "showProgress" },
+    { re: /^\/plan\/(\d+)\/history$/, names: ["planId"], load: () => import("./screens/history.js"), fn: "showHistory" },
+    { re: /^\/plan\/(\d+)\/tasks$/, names: ["planId"], load: () => import("./screens/tasks.js"), fn: "showTasks" },
+    { re: /^\/plan\/(\d+)\/task\/new$/, names: ["planId"], load: () => import("./screens/tasks.js"), fn: "showTaskForm" },
+    { re: /^\/task\/(\d+)$/, names: ["taskId"], load: () => import("./screens/tasks.js"), fn: "showTaskForm" },
+    { re: /^\/plan\/(\d+)\/goals$/, names: ["planId"], load: () => import("./screens/goals.js"), fn: "showGoals" },
+    { re: /^\/plan\/(\d+)\/goal\/new$/, names: ["planId"], load: () => import("./screens/goals.js"), fn: "showGoalForm" },
+    { re: /^\/goal\/(\d+)$/, names: ["goalId"], load: () => import("./screens/goals.js"), fn: "showGoalForm" },
     { re: /^\/invite\/([A-Za-z0-9_-]{1,100})$/, names: ["token"], text: true, load: () => import("./screens/invite.js"), fn: "showInvite" }
 ];
 

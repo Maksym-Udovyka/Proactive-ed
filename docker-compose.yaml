@@ -1,0 +1,85 @@
+name: proactive-ed
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Задайте POSTGRES_USER в .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
+      POSTGRES_DB: ${POSTGRES_DB:-proactive_ed}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/init/00-init.sh:/docker-entrypoint-initdb.d/00-init.sh:ro
+      - ./services/auth/sql/1.0.0:/sql/auth:ro
+      - ./services/planning/sql/1.0.0:/sql/planning:ro
+      - ./services/progress/sql/1.0.0:/sql/progress:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  auth:
+    build: ./services/auth
+    restart: unless-stopped
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:?Задайте BOT_TOKEN в .env}
+      JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET в .env}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-proactive_ed}
+      PORT: "8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  planning:
+    build: ./services/planning
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET в .env}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-proactive_ed}
+      HOST: 0.0.0.0
+      PORT: "8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  progress:
+    build: ./services/progress
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET в .env}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-proactive_ed}
+      HOST: 0.0.0.0
+      PORT: "8003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateway:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - auth
+      - planning
+      - progress
+
+  # Публичный HTTPS-адрес для Telegram. Запускается только с --profile tunnel
+  ngrok:
+    image: ngrok/ngrok:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: ["http", "--url=${NGROK_DOMAIN}", "gateway:80"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?Задайте NGROK_AUTHTOKEN в .env}
+    depends_on:
+      - gateway
+
+volumes:
+  pgdata:

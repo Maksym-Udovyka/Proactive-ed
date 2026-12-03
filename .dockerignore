@@ -1,0 +1,21 @@
+# Секреты и локальные настройки
+.env
+**/.env
+
+# Python
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/.venv/
+**/venv/
+
+# Тесты не нужны в образе
+**/tests/
+
+# Служебное
+.git/
+.gitignore
+.vscode/
+docs/
+webapp/
+*.md

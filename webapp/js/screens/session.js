@@ -9,6 +9,7 @@ import {
     ICONS, back, beginScreen, confirmDialog, emptyHtml, friendlyError, haptic,
     isCurrent, render, setBusy, setTitle, showError, showLoading, showToast
 } from "../ui.js";
+import { mountCompletion } from "../completion.js";
 
 const QUICK_DURATIONS = [30, 45, 60, 90, 120];
 
@@ -89,7 +90,8 @@ export async function showSessionForm(params) {
             duration_minutes: 60
         };
 
-    render(formHtml(initial, editing));
+    render((editing ? '<div id="completionBox"></div>' : "") + formHtml(initial, editing));
+    if (editing) mountCompletion("session", params.sessionId, screen);
 
     const form = document.getElementById("sessionForm");
     const titleInput = document.getElementById("sTitle");

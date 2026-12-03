@@ -1,8 +1,9 @@
-/* Запити до сервера: вхід через Telegram і робота з сервісом planning.
+/* Запити до сервера: вхід через Telegram і робота з сервісами planning та progress.
    Токен спільний із головною сторінкою (app.js): ключ proactive-ed-token у localStorage. */
 
 const AUTH_API = "/api/auth/v1";
 const PLANNING_API = "/api/planning/v1";
+const PROGRESS_API = "/api/progress/v1";
 const TOKEN_KEY = "proactive-ed-token";
 
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -65,7 +66,7 @@ export function login() {
     return loginPromise;
 }
 
-async function request(method, path, body, retry = true) {
+async function request(method, path, body, retry = true, base = PLANNING_API) {
     if (!token) await login();
 
     let res;
@@ -75,7 +76,7 @@ async function request(method, path, body, retry = true) {
             "ngrok-skip-browser-warning": "true"
         };
         if (body !== undefined) headers["Content-Type"] = "application/json";
-        res = await fetch(PLANNING_API + path, {
+        res = await fetch(base + path, {
             method,
             headers,
             body: body !== undefined ? JSON.stringify(body) : undefined
@@ -88,7 +89,7 @@ async function request(method, path, body, retry = true) {
     if (res.status === 401 && retry) {
         token = null;
         await login();
-        return request(method, path, body, false);
+        return request(method, path, body, false, base);
     }
 
     if (res.status === 204) return null;
@@ -140,4 +141,38 @@ export const planning = {
     getInvite: (token) => request("GET", `/invites/${encodeURIComponent(token)}`),
     acceptInvite: (token) =>
         request("POST", `/invites/${encodeURIComponent(token)}/accept`)
+};
+
+/* ---------- сервіс прогресу ---------- */
+
+const call = (method, path, body) => request(method, path, body, true, PROGRESS_API);
+
+/* kind: "session" | "event" */
+const completionPath = (kind, id) => `/${kind}s/${id}/completion`;
+
+export const progress = {
+    summary: () => call("GET", "/summary"),
+    plan: (planId) => call("GET", `/plans/${planId}/progress`),
+    history: (planId) => call("GET", `/plans/${planId}/history?limit=100`),
+    taskHistory: (planId) => call("GET", `/plans/${planId}/task-history?limit=100`),
+
+    /* відмітки */
+    getCompletion: (kind, id) => call("GET", completionPath(kind, id)),
+    mark: (kind, id) => call("POST", completionPath(kind, id)),
+    unmark: (kind, id) => call("DELETE", completionPath(kind, id)),
+
+    /* завдання */
+    listTasks: (planId) => call("GET", `/plans/${planId}/tasks`),
+    createTask: (planId, data) => call("POST", `/plans/${planId}/tasks`, data),
+    getTask: (id) => call("GET", `/tasks/${id}`),
+    updateTask: (id, data) => call("PATCH", `/tasks/${id}`, data),
+    deleteTask: (id) => call("DELETE", `/tasks/${id}`),
+    getTaskHistory: (id) => call("GET", `/tasks/${id}/history?limit=100`),
+
+    /* цілі */
+    listGoals: (planId) => call("GET", `/plans/${planId}/goals`),
+    createGoal: (planId, data) => call("POST", `/plans/${planId}/goals`, data),
+    getGoal: (id) => call("GET", `/goals/${id}`),
+    updateGoal: (id, data) => call("PATCH", `/goals/${id}`, data),
+    deleteGoal: (id) => call("DELETE", `/goals/${id}`)
 };

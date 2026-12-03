@@ -1,0 +1,5 @@
+# Скрипты и конфиги для Linux-контейнеров всегда с LF
+*.sh   text eol=lf
+*.sql  text eol=lf
+Dockerfile text eol=lf
+nginx.conf text eol=lf
