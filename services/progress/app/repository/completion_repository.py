@@ -4,7 +4,7 @@ import asyncpg
 
 COMPLETION_COLUMNS = (
     "completion_id, plan_id, item_type, item_id, title, item_kind, "
-    "planned_minutes, scheduled_at, scheduled_date, "
+    "planned_minutes, actual_minutes, scheduled_at, scheduled_date, "
     "completed_by, completed_at, revoked_at"
 )
 
@@ -19,6 +19,7 @@ async def create_completion(
     item_kind: str,
     completed_by: int,
     planned_minutes: int | None = None,
+    actual_minutes: int | None = None,
     scheduled_at: datetime | None = None,
     scheduled_date: date | None = None,
 ) -> asyncpg.Record | None:
@@ -27,8 +28,9 @@ async def create_completion(
         f"""
         INSERT INTO progress.completions
             (plan_id, item_type, item_id, title, item_kind,
-             planned_minutes, scheduled_at, scheduled_date, completed_by)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             planned_minutes, scheduled_at, scheduled_date, completed_by,
+             actual_minutes)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         ON CONFLICT (item_type, item_id) WHERE revoked_at IS NULL DO NOTHING
         RETURNING {COMPLETION_COLUMNS}
         """,
@@ -41,6 +43,7 @@ async def create_completion(
         scheduled_at,
         scheduled_date,
         completed_by,
+        actual_minutes,
     )
 
 
@@ -56,6 +59,22 @@ async def revoke_completion(
         """,
         item_type,
         item_id,
+    )
+
+
+async def set_actual_minutes(
+    pool: asyncpg.Pool, item_type: str, item_id: int, minutes: int
+) -> asyncpg.Record | None:
+    """Меняет фактическое время активной отметки."""
+    return await pool.fetchrow(
+        f"""
+        UPDATE progress.completions SET actual_minutes = $3
+        WHERE item_type = $1 AND item_id = $2 AND revoked_at IS NULL
+        RETURNING {COMPLETION_COLUMNS}
+        """,
+        item_type,
+        item_id,
+        minutes,
     )
 
 

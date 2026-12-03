@@ -48,6 +48,12 @@
         return typeof param === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(param) ? param : null;
     }
 
+    /* Параметр "stats-<токен>" (32 символи) веде на чужу статистику, будь-який інший - запрошення */
+    function startRoute(param) {
+        var stats = /^stats-([A-Za-z0-9_-]{32})$/.exec(param);
+        return stats ? "#/shared/" + stats[1] : "#/invite/" + encodeURIComponent(param);
+    }
+
     function openInviteIfAny() {
         var token = inviteToken();
         if (!token) return false;
@@ -55,7 +61,7 @@
             if (sessionStorage.getItem(INVITE_SEEN_KEY) === token) return false;
             sessionStorage.setItem(INVITE_SEEN_KEY, token);
         } catch (e) { /* сховище недоступне: переходимо без захисту від повтору */ }
-        location.replace("planning.html#/invite/" + encodeURIComponent(token));
+        location.replace("planning.html" + startRoute(token));
         return true;
     }
 

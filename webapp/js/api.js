@@ -1,9 +1,10 @@
-/* Запити до сервера: вхід через Telegram і робота з сервісами planning та progress.
+/* Запити до сервера: вхід через Telegram і робота з сервісами planning, progress та analytics.
    Токен спільний із головною сторінкою (app.js): ключ proactive-ed-token у localStorage. */
 
 const AUTH_API = "/api/auth/v1";
 const PLANNING_API = "/api/planning/v1";
 const PROGRESS_API = "/api/progress/v1";
+const ANALYTICS_API = "/api/analytics/v1";
 const TOKEN_KEY = "proactive-ed-token";
 
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -158,7 +159,11 @@ export const progress = {
 
     /* відмітки */
     getCompletion: (kind, id) => call("GET", completionPath(kind, id)),
-    mark: (kind, id) => call("POST", completionPath(kind, id)),
+    /* minutes необов'язковий і є лише в занять; без нього пишеться планова тривалість */
+    mark: (kind, id, minutes) => call("POST", completionPath(kind, id),
+        minutes ? { actual_minutes: minutes } : undefined),
+    setActualMinutes: (id, minutes) =>
+        call("PATCH", completionPath("session", id), { actual_minutes: minutes }),
     unmark: (kind, id) => call("DELETE", completionPath(kind, id)),
 
     /* завдання */
@@ -177,4 +182,26 @@ export const progress = {
     getGoal: (id) => call("GET", `/goals/${id}`),
     updateGoal: (id, data) => call("PATCH", `/goals/${id}`, data),
     deleteGoal: (id) => call("DELETE", `/goals/${id}`)
+};
+
+/* ---------- сервіс аналітики ---------- */
+
+const report = (method, path, body) => request(method, path, body, true, ANALYTICS_API);
+
+const withQuery = (path, query) => {
+    const text = new URLSearchParams(query).toString();
+    return text ? path + "?" + text : path;
+};
+
+export const analytics = {
+    /* query: { period, date, from, to, plan_id } */
+    statistics: (query) => report("GET", withQuery("/statistics", query)),
+    dynamics: (query) => report("GET", withQuery("/dynamics", query)),
+    insights: (query) => report("GET", withQuery("/insights", query)),
+
+    /* посилання на свою статистику */
+    listShares: () => report("GET", "/shares"),
+    createShare: (data) => report("POST", "/shares", data),
+    revokeShare: (id) => report("DELETE", `/shares/${id}`),
+    shared: (token) => report("GET", `/shared/${encodeURIComponent(token)}`)
 };

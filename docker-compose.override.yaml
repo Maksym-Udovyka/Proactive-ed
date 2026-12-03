@@ -45,3 +45,17 @@ services:
             - "*.pyc"
         - action: rebuild
           path: ./services/progress/requirements.txt
+
+  analytics:
+    ports:
+      - "8004:8004"
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./services/analytics/app
+          target: /app/app
+          ignore:
+            - __pycache__/
+            - "*.pyc"
+        - action: rebuild
+          path: ./services/analytics/requirements.txt

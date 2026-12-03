@@ -37,6 +37,13 @@ async def _read_json(request: web.Request):
         raise service.ValidationError("Request body must be valid JSON")
 
 
+async def _read_optional_json(request: web.Request):
+    """Тело запроса или None, если его нет."""
+    if not (await request.read()).strip():
+        return None
+    return await _read_json(request)
+
+
 def _pool(request: web.Request):
     return request.app["db"]
 
@@ -99,7 +106,7 @@ def _delete(func, id_name: str):
 
 
 def _completion_handlers(item_type: ItemType):
-    """Получить, поставить и снять отметку для занятия или события."""
+    """Получить, поставить, изменить и снять отметку занятия или события."""
 
     def args(request):
         return _pool(request), _user(request), item_type, _id(request, "item_id")
@@ -110,8 +117,16 @@ def _completion_handlers(item_type: ItemType):
 
     @handle_errors
     async def mark(request):
+        data = await _read_optional_json(request)
         return web.json_response(
-            await service.mark_completed(*args(request)), status=201
+            await service.mark_completed(*args(request), data), status=201
+        )
+
+    @handle_errors
+    async def change(request):
+        data = await _read_json(request)
+        return web.json_response(
+            await service.update_completion(*args(request), data)
         )
 
     @handle_errors
@@ -119,7 +134,7 @@ def _completion_handlers(item_type: ItemType):
         await service.unmark_completed(*args(request))
         return web.Response(status=204)
 
-    return get, mark, unmark
+    return get, mark, change, unmark
 
 
 # ---------- health и сводка ----------
@@ -167,9 +182,10 @@ def setup_routes(app: web.Application) -> None:
     # отметки
     for prefix, item_type in (("sessions", ItemType.SESSION), ("events", ItemType.EVENT)):
         path = p + "/" + prefix + r"/{item_id:\d+}/completion"
-        get, mark, unmark = _completion_handlers(item_type)
+        get, mark, change, unmark = _completion_handlers(item_type)
         router.add_get(path, get)
         router.add_post(path, mark)
+        router.add_patch(path, change)
         router.add_delete(path, unmark)
 
     # задачи

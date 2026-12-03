@@ -132,6 +132,14 @@ export function todayKey() {
     return dateKey(new Date());
 }
 
+/* Поле «хвилини»: ціле число від 1 до 1440, інакше null */
+export function parseMinutes(value) {
+    const minutes = Number(value);
+    return Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440 ? minutes : null;
+}
+
+export const MINUTES_ERROR = "Час має бути цілим числом від 1 до 1440 хвилин.";
+
 /* ---------- хронологія ---------- */
 
 function compareInDay(a, b) {

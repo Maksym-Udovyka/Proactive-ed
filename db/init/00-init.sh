@@ -1,6 +1,6 @@
 #!/bin/sh
 # Выполняется один раз при первом старте на пустом томе.
-# Порядок важен: сначала auth (создаёт auth.users), затем planning и progress.
+# Порядок важен: сначала auth (создаёт auth.users), затем planning, progress и analytics.
 
 apply_dir() {
     for f in "$1"/*.sql; do
@@ -13,3 +13,4 @@ apply_dir() {
 apply_dir /sql/auth
 apply_dir /sql/planning
 apply_dir /sql/progress
+apply_dir /sql/analytics

@@ -16,6 +16,7 @@ services:
       - ./services/auth/sql/1.0.0:/sql/auth:ro
       - ./services/planning/sql/1.0.0:/sql/planning:ro
       - ./services/progress/sql/1.0.0:/sql/progress:ro
+      - ./services/analytics/sql/1.0.0:/sql/analytics:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -58,6 +59,18 @@ services:
       postgres:
         condition: service_healthy
 
+  analytics:
+    build: ./services/analytics
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET в .env}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-proactive_ed}
+      HOST: 0.0.0.0
+      PORT: "8004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   gateway:
     image: nginx:alpine
     restart: unless-stopped
@@ -69,6 +82,7 @@ services:
       - auth
       - planning
       - progress
+      - analytics
 
   # Публичный HTTPS-адрес для Telegram. Запускается только с --profile tunnel
   ngrok:

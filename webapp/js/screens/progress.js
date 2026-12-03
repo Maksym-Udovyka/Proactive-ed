@@ -1,6 +1,6 @@
 /* Екран прогресу плану: відсотки, години, переходи до завдань, цілей та історії. */
 
-import { progress } from "../api.js";
+import { planning, progress } from "../api.js";
 import { TASK_STATUS_LABELS, escapeHtml, formatDuration } from "../format.js";
 import {
     beginScreen, friendlyError, isCurrent, render, setTitle, showError, showLoading
@@ -20,9 +20,9 @@ export async function showProgress(params) {
     setTitle("Прогрес");
     showLoading();
 
-    let stats;
+    let stats, plan;
     try {
-        stats = await progress.plan(params.planId);
+        [stats, plan] = await Promise.all([progress.plan(params.planId), planning.getPlan(params.planId)]);
     } catch (error) {
         if (!isCurrent(screen)) return;
         showError(friendlyError(error), function () { showProgress(params); });
@@ -54,6 +54,9 @@ export async function showProgress(params) {
             <a class="nav-row" href="${base}/tasks"><span>Завдання</span><span>›</span></a>
             <a class="nav-row" href="${base}/goals"><span>Цілі</span><span>›</span></a>
             <a class="nav-row" href="${base}/history"><span>Історія виконання</span><span>›</span></a>
+            ${plan.role === "owner"
+                ? `<a class="nav-row" href="${base}/analytics"><span>Аналітика плану</span><span>›</span></a>`
+                : ""}
         </div>
     `);
 }

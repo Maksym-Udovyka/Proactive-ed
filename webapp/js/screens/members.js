@@ -2,6 +2,7 @@
 
 import { planning } from "../api.js";
 import { ROLE_LABELS, escapeHtml } from "../format.js";
+import { copyAppLink, linkConfigured, shareAppLink } from "../links.js";
 import {
     beginScreen, confirmDialog, friendlyError, haptic, isCurrent, render,
     setHeaderAction, setTitle, showError, showLoading, showToast
@@ -10,40 +11,12 @@ import {
 
 const tg = window.Telegram && window.Telegram.WebApp;
 
-/* Заповніть після /newapp у BotFather:
-   посилання матиме вигляд https://t.me/<BOT_USERNAME>/<APP_SHORT_NAME>?startapp=<токен> */
-const BOT_USERNAME = "proactive_ed_bot";
-const APP_SHORT_NAME = "app";
-
 const ASSIGNABLE_ROLES = ["viewer", "commenter"];
 
-/* ---------- Посилання й поширення ---------- */
-
-function linkConfigured() {
-    return !!(BOT_USERNAME && APP_SHORT_NAME);
-}
-
-function inviteLink(token) {
-    return "https://t.me/" + BOT_USERNAME + "/" + APP_SHORT_NAME +
-        "?startapp=" + encodeURIComponent(token);
-}
+/* ---------- Поширення ---------- */
 
 function shareInvite(plan, token) {
-    const text = "Запрошую до навчального плану «" + plan.title + "»";
-    const url = "https://t.me/share/url?url=" + encodeURIComponent(inviteLink(token)) +
-        "&text=" + encodeURIComponent(text);
-    if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
-    else window.open(url, "_blank");
-}
-
-async function copyInvite(token) {
-    try {
-        await navigator.clipboard.writeText(inviteLink(token));
-        haptic("success");
-        showToast("Посилання скопійовано");
-    } catch (e) {
-        showToast("Не вдалося скопіювати. Скористайтеся кнопкою «Поділитися».");
-    }
+    shareAppLink(token, "Запрошую до навчального плану «" + plan.title + "»");
 }
 
 /* Вибір ролі для нового запрошення: null, якщо користувач скасував */
@@ -190,7 +163,7 @@ function draw(state, screen) {
     view.querySelectorAll(".invite-copy").forEach(function (button) {
         button.addEventListener("click", function () {
             if (!linkConfigured()) return showToast("Посилання ще не налаштовано");
-            copyInvite(button.dataset.token);
+            copyAppLink(button.dataset.token);
         });
     });
 

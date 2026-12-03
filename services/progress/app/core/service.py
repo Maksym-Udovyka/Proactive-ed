@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import asyncpg
 
 from app.domain.models import (
+    ACTUAL_MINUTES_MAX,
     DATE_LOCKED_EVENT_TYPES,
     DEFAULT_TIMEZONE,
     DESCRIPTION_MAX_LENGTH,
@@ -113,6 +114,18 @@ def _study_session_id(value):
     return value
 
 
+def _actual_minutes(value):
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValidationError("actual_minutes must be an integer or null")
+    if not 1 <= value <= ACTUAL_MINUTES_MAX:
+        raise ValidationError(
+            f"actual_minutes must be between 1 and {ACTUAL_MINUTES_MAX}"
+        )
+    return value
+
+
 def _target_value(value):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValidationError("target_value must be a number")
@@ -129,7 +142,9 @@ _TASK_FIELDS = {
     "status": _choice("status", TaskStatus),
     "due_date": _optional_date("due_date"),
     "study_session_id": _study_session_id,
+    "actual_minutes": _actual_minutes,
 }
+_COMPLETION_FIELDS = {"actual_minutes": _actual_minutes}
 _GOAL_FIELDS = {
     "title": _title,
     "metric": _choice("metric", GoalMetric),
@@ -235,7 +250,18 @@ async def get_completion(pool, user_id: int, item_type: ItemType, item_id: int) 
     }
 
 
-async def mark_completed(pool, user_id: int, item_type: ItemType, item_id: int) -> dict:
+def _completion_minutes(item_type: ItemType, data, partial: bool) -> int | None:
+    """actual_minutes из тела запроса. Время есть только у занятий."""
+    fields = _parse(data, _COMPLETION_FIELDS, required=(), partial=partial)
+    minutes = fields.get("actual_minutes")
+    if item_type is ItemType.EVENT and minutes is not None:
+        raise ValidationError("actual_minutes is only allowed for sessions")
+    return minutes
+
+
+async def mark_completed(
+    pool, user_id: int, item_type: ItemType, item_id: int, data=None
+) -> dict:
     item, plan = await _load_item(pool, user_id, item_type, item_id)
     _require_owner(plan)
     if not _is_available(item_type, item, plan):
@@ -243,10 +269,14 @@ async def mark_completed(pool, user_id: int, item_type: ItemType, item_id: int) 
             raise ConflictError("This session has not started yet")
         raise ConflictError("This event has not happened yet")
 
+    minutes = _completion_minutes(item_type, {} if data is None else data, False)
+
     if item_type is ItemType.SESSION:
         snapshot = {
             "item_kind": item["activity_type"],
             "planned_minutes": item["duration_minutes"],
+            # без уточнения фактическое время равно плановому
+            "actual_minutes": minutes or item["duration_minutes"],
             "scheduled_at": item["start_time"],
         }
     else:
@@ -265,6 +295,25 @@ async def mark_completed(pool, user_id: int, item_type: ItemType, item_id: int) 
     )
     if row is None:
         raise ConflictError("Already marked as completed")
+    return serialize(row)
+
+
+async def update_completion(
+    pool, user_id: int, item_type: ItemType, item_id: int, data
+) -> dict:
+    """Исправляет фактическое время уже отмеченного занятия."""
+    _, plan = await _load_item(pool, user_id, item_type, item_id)
+    _require_owner(plan)
+    if item_type is not ItemType.SESSION:
+        raise ValidationError("actual_minutes is only allowed for sessions")
+    minutes = _completion_minutes(item_type, data, True)
+    if minutes is None:
+        raise ValidationError("actual_minutes must be an integer")
+    row = await completion_repository.set_actual_minutes(
+        pool, item_type.value, item_id, minutes
+    )
+    if row is None:
+        raise NotFoundError("Completion not found")
     return serialize(row)
 
 
@@ -289,6 +338,20 @@ def _counter(done: int, total: int) -> dict:
     return {"done": done, "total": total, "percent": percent}
 
 
+def _session_minutes(completion) -> int:
+    """Фактическое время занятия; у старых отметок берётся плановое."""
+    return completion["actual_minutes"] or completion["planned_minutes"]
+
+
+def _task_minutes(tasks) -> int:
+    """Время выполненных задач. Связанные с занятием не считаются повторно."""
+    return sum(
+        row["actual_minutes"] or 0
+        for row in tasks
+        if row["status"] == TaskStatus.DONE.value and row["study_session_id"] is None
+    )
+
+
 async def _calculate(pool, plan_ids: list[int]) -> dict[int, dict]:
     """Прогресс по нескольким планам за фиксированное число запросов.
 
@@ -299,7 +362,7 @@ async def _calculate(pool, plan_ids: list[int]) -> dict[int, dict]:
     events = await planning_repository.list_events(pool, plan_ids)
     completions = await completion_repository.list_active(pool, plan_ids)
     tasks = await task_repository.list_tasks(pool, plan_ids)
-    marked = {(row["item_type"], row["item_id"]) for row in completions}
+    marked = {(row["item_type"], row["item_id"]): row for row in completions}
 
     result = {}
     for plan_id in plan_ids:
@@ -326,7 +389,12 @@ async def _calculate(pool, plan_ids: list[int]) -> dict[int, dict]:
             ),
             "minutes": {
                 "planned": sum(r["duration_minutes"] for r in plan_sessions),
-                "done": sum(r["duration_minutes"] for r in done_sessions),
+                "done": _task_minutes(plan_tasks) + sum(
+                    _session_minutes(
+                        marked[(ItemType.SESSION.value, r["study_session_id"])]
+                    )
+                    for r in done_sessions
+                ),
             },
             "completed_session_ids": [r["study_session_id"] for r in done_sessions],
             "completed_event_ids": [r["event_id"] for r in done_events],
@@ -364,7 +432,10 @@ async def get_summary(pool, user_id: int) -> dict:
     personal = await task_repository.list_personal_tasks(pool, user_id)
     return {
         # личные задачи считаются отдельно и в проценты планов не входят
-        "personal_tasks": _task_counter(personal),
+        "personal_tasks": {
+            **_task_counter(personal),
+            "minutes": _task_minutes(personal),
+        },
         "overall": _counter(done, total),
         "minutes": {
             "planned": sum(item["minutes"]["planned"] for item in items),

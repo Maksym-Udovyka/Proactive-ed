@@ -2,10 +2,13 @@ import asyncpg
 
 TASK_COLUMNS = (
     "task_id, plan_id, study_session_id, title, description, status, "
-    "due_date, created_by, created_at, updated_at"
+    "due_date, actual_minutes, created_by, created_at, updated_at"
 )
 
-_UPDATABLE = ("title", "description", "status", "due_date", "study_session_id")
+_UPDATABLE = (
+    "title", "description", "status", "due_date", "study_session_id",
+    "actual_minutes",
+)
 
 
 async def _add_history(
@@ -40,8 +43,8 @@ async def create_task(
             f"""
             INSERT INTO progress.tasks
                 (plan_id, study_session_id, title, description,
-                 status, due_date, created_by)
-            VALUES ($1, $2, $3, $4, $5, $6, $7)
+                 status, due_date, created_by, actual_minutes)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
             RETURNING {TASK_COLUMNS}
             """,
             plan_id,
@@ -51,6 +54,7 @@ async def create_task(
             fields.get("status", "not_started"),
             fields.get("due_date"),
             user_id,
+            fields.get("actual_minutes"),
         )
         await _add_history(conn, task["task_id"], None, task["status"], user_id)
         return task

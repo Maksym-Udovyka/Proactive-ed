@@ -3,7 +3,8 @@
 
 import { planning, progress } from "../api.js";
 import {
-    TASK_STATUS_LABELS, escapeHtml, formatDateTime, formatEventDate
+    MINUTES_ERROR, TASK_STATUS_LABELS, escapeHtml, formatDateTime, formatDuration,
+    formatEventDate, parseMinutes
 } from "../format.js";
 import {
     ICONS, back, beginScreen, confirmDialog, emptyHtml, friendlyError, go, haptic,
@@ -19,6 +20,7 @@ function taskItem(task) {
             <span class="item-title">${escapeHtml(task.title)}</span>
             <span class="chip">${escapeHtml(TASK_STATUS_LABELS[task.status] || task.status)}</span>
             ${task.due_date ? `<span class="item-meta">Термін: ${escapeHtml(formatEventDate(task.due_date))}</span>` : ""}
+            ${task.status === "done" && task.actual_minutes ? `<span class="item-meta">Витрачено: ${escapeHtml(formatDuration(task.actual_minutes))}</span>` : ""}
         </div>
     </a>`;
 }
@@ -180,6 +182,12 @@ function formHtml(task, sessions, editing, owner, ownPlans, personal) {
         <label class="field-label" for="tStatus">Статус</label>
         <select class="field-input" id="tStatus"${off}>${optionsHtml(statuses, task.status)}</select>
 
+        <div class="form" id="minutesField"${task.status === "done" ? "" : " hidden"}>
+            <label class="field-label" for="tMinutes">Витрачений час, хв (необов'язково)</label>
+            <input class="field-input" id="tMinutes" type="number" inputmode="numeric" min="1" max="1440" step="1" value="${escapeHtml(task.actual_minutes || "")}"${off}>
+            <p class="field-hint">Якщо завдання пов'язане із заняттям, цей час не додається до загальних годин.</p>
+        </div>
+
         ${ownPlans ? planField(ownPlans) : ""}
 
         <div class="form" id="sessionField"${personal ? " hidden" : ""}>
@@ -281,6 +289,12 @@ export async function showTaskForm(params) {
         });
     }
 
+    const statusSelect = document.getElementById("tStatus");
+    const minutesInput = document.getElementById("tMinutes");
+    statusSelect.addEventListener("change", function () {
+        document.getElementById("minutesField").hidden = statusSelect.value !== "done";
+    });
+
     if (!editing) titleInput.focus();
     cancelBtn.addEventListener("click", function () { back(listHash); });
 
@@ -296,11 +310,22 @@ export async function showTaskForm(params) {
         const session = document.getElementById("tSession").value;
         const payload = {
             title: title,
-            status: document.getElementById("tStatus").value,
+            status: statusSelect.value,
             study_session_id: session ? Number(session) : null,
             due_date: document.getElementById("tDue").value || null,
             description: document.getElementById("tDesc").value.trim() || null
         };
+        /* Приховане поле не надсилаємо, щоб не стерти збережений час */
+        if (statusSelect.value === "done") {
+            /* badInput: у числовому полі набрано не число */
+            const empty = !minutesInput.value && !minutesInput.validity.badInput;
+            payload.actual_minutes = empty ? null : parseMinutes(minutesInput.value);
+            if (!empty && !payload.actual_minutes) {
+                showFormError(MINUTES_ERROR);
+                minutesInput.focus();
+                return;
+            }
+        }
         setBusy(buttons, true);
         try {
             if (editing) await progress.updateTask(params.taskId, payload);

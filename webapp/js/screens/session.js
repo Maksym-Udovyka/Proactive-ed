@@ -91,7 +91,7 @@ export async function showSessionForm(params) {
         };
 
     render((editing ? '<div id="completionBox"></div>' : "") + formHtml(initial, editing));
-    if (editing) mountCompletion("session", params.sessionId, screen);
+    if (editing) mountCompletion("session", params.sessionId, screen, initial.duration_minutes);
 
     const form = document.getElementById("sessionForm");
     const titleInput = document.getElementById("sTitle");

@@ -40,7 +40,10 @@ export async function showSummary() {
     }).join("");
 
     const personalCard = progressCard("Особисті завдання", personal.percent + "%", personal.percent,
-        personal.total ? "Виконано " + personal.done + " з " + personal.total : "Поки нічого немає", "#/tasks");
+        personal.total
+            ? "Виконано " + personal.done + " з " + personal.total +
+                (personal.minutes ? " · " + formatDuration(personal.minutes) : "")
+            : "Поки нічого немає", "#/tasks");
 
     render(`
         <div class="progress-list">

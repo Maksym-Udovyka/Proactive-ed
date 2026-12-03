@@ -22,6 +22,10 @@
      #/plan/5/goals              цілі плану
      #/plan/5/goal/new           нова ціль
      #/goal/3                    редагування цілі
+     #/analytics                 аналітика за своїми планами й завданнями
+     #/plan/5/analytics          аналітика власного плану
+     #/analytics/shares          посилання на свою статистику
+     #/shared/<токен>            статистика за посиланням
 
    Екрани підвантажуються лише тоді, коли користувач на них переходить. */
 
@@ -55,7 +59,11 @@ const routes = [
     { re: /^\/plan\/(\d+)\/goals$/, names: ["planId"], load: () => import("./screens/goals.js"), fn: "showGoals" },
     { re: /^\/plan\/(\d+)\/goal\/new$/, names: ["planId"], load: () => import("./screens/goals.js"), fn: "showGoalForm" },
     { re: /^\/goal\/(\d+)$/, names: ["goalId"], load: () => import("./screens/goals.js"), fn: "showGoalForm" },
-    { re: /^\/invite\/([A-Za-z0-9_-]{1,100})$/, names: ["token"], text: true, load: () => import("./screens/invite.js"), fn: "showInvite" }
+    { re: /^\/invite\/([A-Za-z0-9_-]{1,100})$/, names: ["token"], text: true, load: () => import("./screens/invite.js"), fn: "showInvite" },
+    { re: /^\/analytics$/, names: [], load: () => import("./screens/analytics.js"), fn: "showAnalytics" },
+    { re: /^\/plan\/(\d+)\/analytics$/, names: ["planId"], load: () => import("./screens/analytics.js"), fn: "showAnalytics" },
+    { re: /^\/analytics\/shares$/, names: [], load: () => import("./screens/shares.js"), fn: "showShares" },
+    { re: /^\/shared\/([A-Za-z0-9_-]{1,64})$/, names: ["token"], text: true, load: () => import("./screens/shared.js"), fn: "showShared" }
 ];
 
 let navId = 0;
