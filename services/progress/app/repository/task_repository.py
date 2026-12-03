@@ -29,9 +29,12 @@ async def _add_history(
 
 
 async def create_task(
-    pool: asyncpg.Pool, plan_id: int, user_id: int, fields: dict
+    pool: asyncpg.Pool, plan_id: int | None, user_id: int, fields: dict
 ) -> asyncpg.Record:
-    """Создаёт задачу и первую запись истории в одной транзакции."""
+    """Создаёт задачу и первую запись истории в одной транзакции.
+
+    plan_id = None означает личную задачу.
+    """
     async with pool.acquire() as conn, conn.transaction():
         task = await conn.fetchrow(
             f"""
@@ -73,6 +76,20 @@ async def list_tasks(
         ORDER BY due_date NULLS LAST, task_id
         """,
         plan_ids,
+    )
+
+
+async def list_personal_tasks(
+    pool: asyncpg.Pool, user_id: int
+) -> list[asyncpg.Record]:
+    """Задачи без плана; видны только их автору."""
+    return await pool.fetch(
+        f"""
+        SELECT {TASK_COLUMNS} FROM progress.tasks
+        WHERE plan_id IS NULL AND created_by = $1 AND deleted_at IS NULL
+        ORDER BY due_date NULLS LAST, task_id
+        """,
+        user_id,
     )
 
 
@@ -124,26 +141,35 @@ async def delete_task(pool: asyncpg.Pool, task_id: int) -> bool:
     return result == "UPDATE 1"
 
 
-async def list_status_history(
-    pool: asyncpg.Pool,
-    plan_id: int,
-    limit: int,
-    offset: int,
-    task_id: int | None = None,
+_HISTORY_SELECT = """
+    SELECT h.history_id, h.task_id, t.title, h.old_status, h.new_status,
+           h.changed_by, h.changed_at, t.deleted_at
+    FROM progress.task_status_history h
+    JOIN progress.tasks t ON t.task_id = h.task_id
+"""
+
+_HISTORY_PAGE = "ORDER BY h.changed_at DESC, h.history_id DESC LIMIT $2 OFFSET $3"
+
+
+async def list_task_status_history(
+    pool: asyncpg.Pool, task_id: int, limit: int, offset: int
 ) -> list[asyncpg.Record]:
-    """История статусов по плану (включая удалённые задачи) или по одной задаче."""
+    """История статусов одной задачи (плановой или личной)."""
     return await pool.fetch(
-        """
-        SELECT h.history_id, h.task_id, t.title, h.old_status, h.new_status,
-               h.changed_by, h.changed_at, t.deleted_at
-        FROM progress.task_status_history h
-        JOIN progress.tasks t ON t.task_id = h.task_id
-        WHERE t.plan_id = $1 AND ($4::int IS NULL OR t.task_id = $4)
-        ORDER BY h.changed_at DESC, h.history_id DESC
-        LIMIT $2 OFFSET $3
-        """,
+        f"{_HISTORY_SELECT} WHERE t.task_id = $1 {_HISTORY_PAGE}",
+        task_id,
+        limit,
+        offset,
+    )
+
+
+async def list_plan_status_history(
+    pool: asyncpg.Pool, plan_id: int, limit: int, offset: int
+) -> list[asyncpg.Record]:
+    """История статусов по плану, включая удалённые задачи."""
+    return await pool.fetch(
+        f"{_HISTORY_SELECT} WHERE t.plan_id = $1 {_HISTORY_PAGE}",
         plan_id,
         limit,
         offset,
-        task_id,
     )

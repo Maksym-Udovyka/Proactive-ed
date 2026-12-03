@@ -1,4 +1,5 @@
-/* Завдання плану: список і форма. Учасники без прав власника лише переглядають. */
+/* Завдання: загальний список, список плану й форма.
+   Особисті завдання (без плану) бачить лише автор; у чужих планах лише перегляд. */
 
 import { planning, progress } from "../api.js";
 import {
@@ -6,10 +7,11 @@ import {
 } from "../format.js";
 import {
     ICONS, back, beginScreen, confirmDialog, emptyHtml, friendlyError, go, haptic,
-    isCurrent, render, setBusy, setFab, setTitle, showError, showLoading, showToast
+    isCurrent, keepScroll, render, setBusy, setFab, setTitle, showError, showLoading, showToast
 } from "../ui.js";
+import { bindChecks, checkRow } from "../checks.js";
 
-/* ---------- Список ---------- */
+/* ---------- Списки ---------- */
 
 function taskItem(task) {
     return `<a class="item${task.status === "done" ? " item-done" : ""}" href="#/task/${task.task_id}">
@@ -19,6 +21,74 @@ function taskItem(task) {
             ${task.due_date ? `<span class="item-meta">Термін: ${escapeHtml(formatEventDate(task.due_date))}</span>` : ""}
         </div>
     </a>`;
+}
+
+/* Виконані завдання йдуть униз, порядок решти зберігається */
+function tasksHtml(tasks, canEdit) {
+    const sorted = tasks.filter(function (t) { return t.status !== "done"; })
+        .concat(tasks.filter(function (t) { return t.status === "done"; }));
+    return '<div class="day-items">' + sorted.map(function (task) {
+        return checkRow(taskItem(task), {
+            kind: "task", id: task.task_id, title: task.title,
+            done: task.status === "done", disabled: !canEdit
+        });
+    }).join("") + "</div>";
+}
+
+/* Дотик по кружку: «Виконано» ↔ «Не розпочато» */
+function bindTaskChecks(screen, tasks, redraw) {
+    bindChecks(async function (kind, id, wasDone) {
+        try {
+            const updated = await progress.updateTask(id, { status: wasDone ? "not_started" : "done" });
+            const task = tasks.find(function (t) { return t.task_id === id; });
+            if (task) task.status = updated.status;
+            haptic("success");
+            if (isCurrent(screen)) keepScroll(redraw);
+        } catch (error) {
+            haptic("error");
+            if (isCurrent(screen)) showToast(friendlyError(error));
+        }
+    });
+}
+
+export async function showAllTasks() {
+    const screen = beginScreen();
+    setTitle("Завдання");
+    showLoading();
+
+    let data;
+    try {
+        data = await progress.allTasks();
+    } catch (error) {
+        if (!isCurrent(screen)) return;
+        showError(friendlyError(error), showAllTasks);
+        return;
+    }
+    if (!isCurrent(screen)) return;
+
+    const add = function () { go("#/task/new"); };
+    const plans = data.plans.filter(function (plan) { return plan.tasks.length; });
+    const all = plans.reduce(function (list, plan) { return list.concat(plan.tasks); }, data.personal.slice());
+
+    function draw() {
+        const personal = data.personal.length
+            ? '<h3 class="section-title">Особисті</h3>' + tasksHtml(data.personal, true)
+            : "";
+        render(personal + plans.map(function (plan) {
+            return `<h3 class="section-title"><a class="section-link" href="#/plan/${plan.plan_id}/tasks">${escapeHtml(plan.title)} ›</a></h3>` +
+                tasksHtml(plan.tasks, plan.role === "owner");
+        }).join(""));
+        bindTaskChecks(screen, all, draw);
+    }
+
+    if (all.length === 0) {
+        render(emptyHtml(ICONS.plans, "Завдань немає",
+            "Додайте особисте завдання або завдання до плану.", "Додати завдання"));
+        document.getElementById("emptyAction").addEventListener("click", add);
+    } else {
+        draw();
+    }
+    setFab(add, "Додати завдання");
 }
 
 export async function showTasks(params) {
@@ -43,13 +113,18 @@ export async function showTasks(params) {
     const owner = plan.role === "owner";
     const add = function () { go("#/plan/" + params.planId + "/task/new"); };
 
+    function draw() {
+        render(tasksHtml(tasks, owner));
+        bindTaskChecks(screen, tasks, draw);
+    }
+
     if (tasks.length === 0) {
         render(emptyHtml(ICONS.plans, "Завдань немає",
             owner ? "Додайте перше навчальне завдання." : "Власник плану ще нічого не додав.",
             owner ? "Додати завдання" : ""));
         if (owner) document.getElementById("emptyAction").addEventListener("click", add);
     } else {
-        render('<div class="day-items">' + tasks.map(taskItem).join("") + "</div>");
+        draw();
     }
     if (owner) setFab(add, "Додати завдання");
 }
@@ -86,7 +161,16 @@ function historyHtml(history) {
     return '<h3 class="section-title">Історія статусів</h3><div class="day-items">' + rows + "</div>";
 }
 
-function formHtml(task, sessions, editing, owner) {
+function planField(plans) {
+    const items = [["", "Без плану (особисте)"]].concat(plans.map(function (plan) {
+        return [plan.plan_id, plan.title];
+    }));
+    return `<label class="field-label" for="tPlan">План</label>
+        <select class="field-input" id="tPlan">${optionsHtml(items, "")}</select>`;
+}
+
+/* ownPlans не null лише для форми з загального списку, де план обирають */
+function formHtml(task, sessions, editing, owner, ownPlans, personal) {
     const off = owner ? "" : " disabled";
     const statuses = Object.entries(TASK_STATUS_LABELS);
     return `<form class="form" id="taskForm" novalidate>
@@ -96,8 +180,12 @@ function formHtml(task, sessions, editing, owner) {
         <label class="field-label" for="tStatus">Статус</label>
         <select class="field-input" id="tStatus"${off}>${optionsHtml(statuses, task.status)}</select>
 
-        <label class="field-label" for="tSession">Заняття</label>
-        <select class="field-input" id="tSession"${off}>${sessionOptions(sessions, task.study_session_id)}</select>
+        ${ownPlans ? planField(ownPlans) : ""}
+
+        <div class="form" id="sessionField"${personal ? " hidden" : ""}>
+            <label class="field-label" for="tSession">Заняття</label>
+            <select class="field-input" id="tSession"${off}>${sessionOptions(sessions, task.study_session_id)}</select>
+        </div>
 
         <label class="field-label" for="tDue">Термін</label>
         <input class="field-input" id="tDue" type="date" value="${escapeHtml(task.due_date || "")}"${off}>
@@ -117,13 +205,16 @@ function formHtml(task, sessions, editing, owner) {
 export async function showTaskForm(params) {
     const screen = beginScreen();
     const editing = !!params.taskId;
+    /* #/task/new: план обирається у формі */
+    const choosing = !editing && !params.planId;
     setTitle(editing ? "Завдання" : "Нове завдання");
     showLoading();
 
     let task = { status: "not_started" };
     let history = [];
-    let plan;
-    let sessions;
+    let plan = null;          // null: особисте завдання
+    let sessions = [];
+    let ownPlans = null;
     try {
         if (editing) {
             [task, history] = await Promise.all([
@@ -132,10 +223,14 @@ export async function showTaskForm(params) {
             ]);
         }
         const planId = editing ? task.plan_id : params.planId;
-        [plan, sessions] = await Promise.all([
-            planning.getPlan(planId),
-            planning.listSessions(planId)
-        ]);
+        if (planId) {
+            [plan, sessions] = await Promise.all([
+                planning.getPlan(planId),
+                planning.listSessions(planId)
+            ]);
+        } else if (choosing) {
+            ownPlans = (await planning.listPlans()).filter(function (p) { return p.role === "owner"; });
+        }
     } catch (error) {
         if (!isCurrent(screen)) return;
         showError(friendlyError(error), function () { showTaskForm(params); });
@@ -143,14 +238,14 @@ export async function showTaskForm(params) {
     }
     if (!isCurrent(screen)) return;
 
-    const owner = plan.role === "owner";
+    const owner = !plan || plan.role === "owner";
     if (!owner && !editing) {
         render(emptyHtml(ICONS.alert, "Недостатньо прав", "Додавати завдання може лише власник плану."));
         return;
     }
-    const listHash = "#/plan/" + plan.plan_id + "/tasks";
+    const listHash = plan ? "#/plan/" + plan.plan_id + "/tasks" : "#/tasks";
 
-    render(formHtml(task, sessions, editing, owner) + historyHtml(history));
+    render(formHtml(task, sessions, editing, owner, ownPlans, !plan) + historyHtml(history));
     if (!owner) return;
 
     const form = document.getElementById("taskForm");
@@ -164,6 +259,26 @@ export async function showTaskForm(params) {
         formError.textContent = text;
         formError.hidden = false;
         haptic("error");
+    }
+
+    /* Зміна плану: підвантажуємо його заняття. Номер запиту відсікає застарілі відповіді. */
+    const planSelect = document.getElementById("tPlan");
+    let sessionsRequest = 0;
+    if (planSelect) {
+        planSelect.addEventListener("change", async function () {
+            const mine = ++sessionsRequest;
+            const field = document.getElementById("sessionField");
+            const select = document.getElementById("tSession");
+            select.innerHTML = sessionOptions([], null);
+            field.hidden = !planSelect.value;
+            if (!planSelect.value) return;
+            try {
+                const list = await planning.listSessions(Number(planSelect.value));
+                if (mine === sessionsRequest && isCurrent(screen)) select.innerHTML = sessionOptions(list, null);
+            } catch (error) {
+                if (mine === sessionsRequest && isCurrent(screen)) showFormError(friendlyError(error));
+            }
+        });
     }
 
     if (!editing) titleInput.focus();
@@ -189,7 +304,11 @@ export async function showTaskForm(params) {
         setBusy(buttons, true);
         try {
             if (editing) await progress.updateTask(params.taskId, payload);
-            else await progress.createTask(plan.plan_id, payload);
+            else {
+                const planId = planSelect ? Number(planSelect.value) : params.planId;
+                if (planId) await progress.createTask(planId, payload);
+                else await progress.createPersonalTask(payload);
+            }
             haptic("success");
             showToast(editing ? "Зміни збережено" : "Завдання додано");
             if (isCurrent(screen)) back(listHash);

@@ -162,6 +162,8 @@ export const progress = {
     unmark: (kind, id) => call("DELETE", completionPath(kind, id)),
 
     /* завдання */
+    allTasks: () => call("GET", "/tasks"),
+    createPersonalTask: (data) => call("POST", "/tasks", data),
     listTasks: (planId) => call("GET", `/plans/${planId}/tasks`),
     createTask: (planId, data) => call("POST", `/plans/${planId}/tasks`, data),
     getTask: (id) => call("GET", `/tasks/${id}`),

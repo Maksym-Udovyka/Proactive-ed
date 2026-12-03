@@ -12,6 +12,8 @@
      #/event/3/edit              редагування події
      #/invite/<токен>            вступ за запрошенням            (НОВЕ)
      #/summary                   прогрес за всіма планами
+     #/tasks                     усі завдання: особисті та за планами
+     #/task/new                  нове завдання (план необов'язковий)
      #/plan/5/progress           прогрес плану
      #/plan/5/history            історія виконання
      #/plan/5/tasks              завдання плану
@@ -44,6 +46,8 @@ const routes = [
     { re: /^\/event\/(\d+)\/edit$/, names: ["eventId"], load: () => import("./screens/event.js"), fn: "showEventForm" },
     { re: /^\/summary$/, names: [], load: () => import("./screens/summary.js"), fn: "showSummary" },
     { re: /^\/plan\/(\d+)\/progress$/, names: ["planId"], load: () => import("./screens/progress.js"), fn: "showProgress" },
+    { re: /^\/tasks$/, names: [], load: () => import("./screens/tasks.js"), fn: "showAllTasks" },
+    { re: /^\/task\/new$/, names: [], load: () => import("./screens/tasks.js"), fn: "showTaskForm" },
     { re: /^\/plan\/(\d+)\/history$/, names: ["planId"], load: () => import("./screens/history.js"), fn: "showHistory" },
     { re: /^\/plan\/(\d+)\/tasks$/, names: ["planId"], load: () => import("./screens/tasks.js"), fn: "showTasks" },
     { re: /^\/plan\/(\d+)\/task\/new$/, names: ["planId"], load: () => import("./screens/tasks.js"), fn: "showTaskForm" },

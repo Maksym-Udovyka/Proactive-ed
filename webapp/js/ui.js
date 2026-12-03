@@ -81,6 +81,15 @@ export function render(html) {
     return view;
 }
 
+/* Перемальовує той самий екран, не змінюючи позицію прокрутки */
+export function keepScroll(draw) {
+    const top = view.scrollTop;
+    const pageTop = window.scrollY;
+    draw();
+    view.scrollTop = top;
+    window.scrollTo(0, pageTop);
+}
+
 export function showLoading() {
     render('<div class="view-center"><div class="spinner" aria-hidden="true"></div></div>');
 }

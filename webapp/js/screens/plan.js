@@ -2,13 +2,14 @@
 
 import { planning, progress } from "../api.js";
 import {
-    ACTIVITY_LABELS, EVENT_LABELS, ROLE_LABELS, escapeHtml,
+    ACTIVITY_LABELS, EVENT_LABELS, ROLE_LABELS, dateKey, escapeHtml,
     formatDayHeading, formatDuration, formatTimeRange, groupTimeline
 } from "../format.js";
 import {
-    ICONS, beginScreen, emptyHtml, friendlyError, go, isCurrent, render,
-    setFab, setHeaderAction, setTitle, showError, showLoading
+    ICONS, beginScreen, emptyHtml, friendlyError, go, haptic, isCurrent, keepScroll,
+    render, setFab, setHeaderAction, setTitle, showError, showLoading, showToast
 } from "../ui.js";
+import { bindChecks, checkRow } from "../checks.js";
 import { barHtml } from "../widgets.js";
 
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -51,17 +52,55 @@ function eventItem(event, owner, done) {
     </${tag}>`;
 }
 
+/* Чи настав час елемента. Лише для вигляду кружка: остаточно вирішує сервер. */
+function isEarly(item) {
+    if (item.kind === "session") return new Date(item.start_time) > new Date();
+    return (item.event_type === "exam" || item.event_type === "test") &&
+        item.event_date > dateKey(new Date());
+}
+
+/* Якщо прогрес недоступний (stats немає), рядки показуються без кружків */
+function itemRow(item, owner, stats) {
+    const isEvent = item.kind === "event";
+    const id = isEvent ? item.event_id : item.study_session_id;
+    const ids = stats ? (isEvent ? stats.completed_event_ids : stats.completed_session_ids) : [];
+    const done = ids.includes(id);
+    const html = isEvent ? eventItem(item, owner, done) : sessionItem(item, owner, done);
+    if (!stats) return html;
+    return checkRow(html, {
+        kind: item.kind, id: id, title: item.title, done: done,
+        disabled: !owner, dimmed: !done && isEarly(item)
+    });
+}
+
 function dayHtml(group, owner, stats) {
-    const items = group.items.map(function (item) {
-        if (item.kind === "event") {
-            return eventItem(item, owner, !!stats && stats.completed_event_ids.includes(item.event_id));
-        }
-        return sessionItem(item, owner, !!stats && stats.completed_session_ids.includes(item.study_session_id));
-    }).join("");
+    const items = group.items.map(function (item) { return itemRow(item, owner, stats); }).join("");
     return `<section class="day">
         <h3 class="day-title">${escapeHtml(formatDayHeading(group.key))}</h3>
         <div class="day-items">${items}</div>
     </section>`;
+}
+
+/* ---------- Відмітка в один дотик ---------- */
+
+async function toggleDone(state, kind, id, wasDone) {
+    let failed = false;
+    try {
+        if (wasDone) await progress.unmark(kind, id);
+        else await progress.mark(kind, id);
+        haptic("success");
+    } catch (error) {
+        failed = true;
+        haptic("error");
+        if (isCurrent(state.screen)) showToast(friendlyError(error));
+    }
+    try {
+        state.stats = await progress.plan(state.plan.plan_id);
+    } catch (error) {
+        if (!failed && isCurrent(state.screen)) showToast("Збережено. Оновіть екран.");
+        return;
+    }
+    if (isCurrent(state.screen)) keepScroll(function () { draw(state); });
 }
 
 /* ---------- Додавання ---------- */
@@ -165,6 +204,8 @@ function draw(state) {
         });
     });
 
+    bindChecks(function (kind, id, wasDone) { return toggleDone(state, kind, id, wasDone); });
+
     if (owner) {
         const add = addAction(lastTab, plan.plan_id);
         const emptyButton = document.getElementById("emptyAction");
@@ -208,5 +249,5 @@ export async function showPlan(params) {
     if (plan.role === "owner") {
         setHeaderAction("Змінити", function () { go("#/plan/" + planId + "/edit"); });
     }
-    draw({ plan: plan, items: items, stats: stats });
+    draw({ screen: screen, plan: plan, items: items, stats: stats });
 }

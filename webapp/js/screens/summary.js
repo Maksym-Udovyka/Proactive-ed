@@ -28,8 +28,9 @@ export async function showSummary() {
     }
     if (!isCurrent(screen)) return;
 
-    if (summary.plans.length === 0) {
-        render(emptyHtml(ICONS.plans, "Планів ще немає", "Прогрес з'явиться, коли буде хоча б один план."));
+    const personal = summary.personal_tasks;
+    if (summary.plans.length === 0 && personal.total === 0) {
+        render(emptyHtml(ICONS.plans, "Поки нічого немає", "Прогрес з'явиться, коли буде план або завдання."));
         return;
     }
 
@@ -38,11 +39,14 @@ export async function showSummary() {
             note(item), "#/plan/" + item.plan_id + "/progress");
     }).join("");
 
+    const personalCard = progressCard("Особисті завдання", personal.percent + "%", personal.percent,
+        personal.total ? "Виконано " + personal.done + " з " + personal.total : "Поки нічого немає", "#/tasks");
+
     render(`
         <div class="progress-list">
-            ${progressCard("Усі плани", summary.overall.percent + "%", summary.overall.percent, note(summary))}
+            ${summary.plans.length ? progressCard("Усі плани", summary.overall.percent + "%", summary.overall.percent, note(summary)) : ""}
+            ${personalCard}
         </div>
-        <h3 class="section-title">За планами</h3>
-        <div class="progress-list">${cards}</div>
+        ${cards ? `<h3 class="section-title">За планами</h3><div class="progress-list">${cards}</div>` : ""}
     `);
 }

@@ -179,6 +179,10 @@ def _require_owner(plan) -> None:
         raise ForbiddenError("Only the plan owner can change progress")
 
 
+# Личная задача (без плана): её автор имеет над ней права владельца.
+_PERSONAL = {"plan_id": None, "role": OWNER_ROLE}
+
+
 def _today(plan) -> date:
     """Сегодняшняя дата в часовом поясе владельца плана."""
     try:
@@ -310,20 +314,14 @@ async def _calculate(pool, plan_ids: list[int]) -> dict[int, dict]:
             row for row in plan_events
             if (ItemType.EVENT.value, row["event_id"]) in marked
         ]
-        done_tasks = [r for r in plan_tasks if r["status"] == TaskStatus.DONE.value]
-        by_status = {status.value: 0 for status in TaskStatus}
-        for row in plan_tasks:
-            by_status[row["status"]] += 1
+        task_counter = _task_counter(plan_tasks)
 
         result[plan_id] = {
             "sessions": _counter(len(done_sessions), len(plan_sessions)),
             "events": _counter(len(done_events), len(plan_events)),
-            "tasks": {
-                **_counter(len(done_tasks), len(plan_tasks)),
-                "by_status": by_status,
-            },
+            "tasks": task_counter,
             "overall": _counter(
-                len(done_sessions) + len(done_events) + len(done_tasks),
+                len(done_sessions) + len(done_events) + task_counter["done"],
                 len(plan_sessions) + len(plan_events) + len(plan_tasks),
             ),
             "minutes": {
@@ -334,6 +332,16 @@ async def _calculate(pool, plan_ids: list[int]) -> dict[int, dict]:
             "completed_event_ids": [r["event_id"] for r in done_events],
         }
     return result
+
+
+def _task_counter(tasks) -> dict:
+    by_status = {status.value: 0 for status in TaskStatus}
+    for row in tasks:
+        by_status[row["status"]] += 1
+    return {
+        **_counter(by_status[TaskStatus.DONE.value], len(tasks)),
+        "by_status": by_status,
+    }
 
 
 def _plan_info(plan) -> dict:
@@ -353,7 +361,10 @@ async def get_summary(pool, user_id: int) -> dict:
     items = [{**_plan_info(p), **progress[p["plan_id"]]} for p in plans]
     done = sum(item["overall"]["done"] for item in items)
     total = sum(item["overall"]["total"] for item in items)
+    personal = await task_repository.list_personal_tasks(pool, user_id)
     return {
+        # личные задачи считаются отдельно и в проценты планов не входят
+        "personal_tasks": _task_counter(personal),
         "overall": _counter(done, total),
         "minutes": {
             "planned": sum(item["minutes"]["planned"] for item in items),
@@ -367,16 +378,23 @@ async def get_summary(pool, user_id: int) -> dict:
 
 async def _load_task(pool, user_id: int, task_id: int):
     task = await task_repository.get_task(pool, task_id)
-    plan = task and await planning_repository.get_plan(pool, task["plan_id"], user_id)
+    if task is None:
+        plan = None
+    elif task["plan_id"] is None:
+        plan = _PERSONAL if task["created_by"] == user_id else None
+    else:
+        plan = await planning_repository.get_plan(pool, task["plan_id"], user_id)
     if not plan:
         raise NotFoundError("Task not found")
     return task, plan
 
 
-async def _check_session_link(pool, plan_id: int, fields: dict) -> None:
+async def _check_session_link(pool, plan_id: int | None, fields: dict) -> None:
     session_id = fields.get("study_session_id")
     if session_id is None:
         return
+    if plan_id is None:
+        raise ValidationError("A personal task cannot be linked to a session")
     session = await planning_repository.get_session(pool, session_id)
     if session is None or session["plan_id"] != plan_id:
         raise ValidationError("study_session_id must refer to a session of this plan")
@@ -388,6 +406,31 @@ async def create_task(pool: asyncpg.Pool, user_id: int, plan_id: int, data) -> d
     fields = _parse(data, _TASK_FIELDS, required=("title",), partial=False)
     await _check_session_link(pool, plan_id, fields)
     return serialize(await task_repository.create_task(pool, plan_id, user_id, fields))
+
+
+async def create_personal_task(pool: asyncpg.Pool, user_id: int, data) -> dict:
+    fields = _parse(data, _TASK_FIELDS, required=("title",), partial=False)
+    if data.get("plan_id") is not None:
+        raise ValidationError("Use /plans/{plan_id}/tasks to create a plan task")
+    await _check_session_link(pool, None, fields)
+    return serialize(await task_repository.create_task(pool, None, user_id, fields))
+
+
+async def list_all_tasks(pool, user_id: int) -> dict:
+    """Личные задачи и задачи всех доступных планов (общий список)."""
+    plans = await planning_repository.list_plans(pool, user_id)
+    rows = await task_repository.list_tasks(pool, [p["plan_id"] for p in plans])
+    personal = await task_repository.list_personal_tasks(pool, user_id)
+    return {
+        "personal": [serialize(r) for r in personal],
+        "plans": [
+            {
+                **_plan_info(p),
+                "tasks": [serialize(r) for r in rows if r["plan_id"] == p["plan_id"]],
+            }
+            for p in plans
+        ],
+    }
 
 
 async def list_tasks(pool, user_id: int, plan_id: int) -> list[dict]:
@@ -421,11 +464,9 @@ async def delete_task(pool, user_id: int, task_id: int) -> None:
 
 
 async def list_task_history(pool, user_id: int, task_id: int, limit=None, offset=None):
-    task, _ = await _load_task(pool, user_id, task_id)
+    await _load_task(pool, user_id, task_id)
     limit, offset = parse_pagination(limit, offset)
-    rows = await task_repository.list_status_history(
-        pool, task["plan_id"], limit, offset, task_id
-    )
+    rows = await task_repository.list_task_status_history(pool, task_id, limit, offset)
     return [serialize(row) for row in rows]
 
 
@@ -434,7 +475,7 @@ async def list_plan_task_history(
 ):
     await _get_plan_or_404(pool, plan_id, user_id)
     limit, offset = parse_pagination(limit, offset)
-    rows = await task_repository.list_status_history(pool, plan_id, limit, offset)
+    rows = await task_repository.list_plan_status_history(pool, plan_id, limit, offset)
     return [serialize(row) for row in rows]
 
 

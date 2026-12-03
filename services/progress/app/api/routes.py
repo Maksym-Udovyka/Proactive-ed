@@ -135,6 +135,22 @@ async def get_summary(request: web.Request) -> web.Response:
     )
 
 
+# ---------- общий список задач и личные задачи ----------
+
+@handle_errors
+async def get_all_tasks(request: web.Request) -> web.Response:
+    return web.json_response(
+        await service.list_all_tasks(_pool(request), _user(request))
+    )
+
+
+@handle_errors
+async def create_personal_task(request: web.Request) -> web.Response:
+    data = await _read_json(request)
+    result = await service.create_personal_task(_pool(request), _user(request), data)
+    return web.json_response(result, status=201)
+
+
 # ---------- регистрация маршрутов ----------
 
 def setup_routes(app: web.Application) -> None:
@@ -157,6 +173,8 @@ def setup_routes(app: web.Application) -> None:
         router.add_delete(path, unmark)
 
     # задачи
+    router.add_get(f"{p}/tasks", get_all_tasks)
+    router.add_post(f"{p}/tasks", create_personal_task)
     router.add_get(f"{plan}/tasks", _read(service.list_tasks, "plan_id"))
     router.add_post(f"{plan}/tasks", _write(service.create_task, "plan_id", 201))
     router.add_get(

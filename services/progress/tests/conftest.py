@@ -31,6 +31,14 @@ async def _create_user(conn: asyncpg.Connection) -> int:
     )
 
 
+async def _delete_user(conn: asyncpg.Connection, user_id: int) -> None:
+    # личные задачи не привязаны к плану, а удаление пользователя их не удаляет
+    await conn.execute(
+        "DELETE FROM progress.tasks WHERE plan_id IS NULL AND created_by = $1", user_id
+    )
+    await conn.execute("DELETE FROM auth.users WHERE user_id = $1", user_id)
+
+
 @pytest.fixture
 async def db():
     conn = await asyncpg.connect(get_settings().database_url)
@@ -43,14 +51,14 @@ async def user(db):
     """Тестовый пользователь. После теста удаляется вместе со всеми его данными."""
     user_id = await _create_user(db)
     yield user_id
-    await db.execute("DELETE FROM auth.users WHERE user_id = $1", user_id)
+    await _delete_user(db, user_id)
 
 
 @pytest.fixture
 async def other_user(db):
     user_id = await _create_user(db)
     yield user_id
-    await db.execute("DELETE FROM auth.users WHERE user_id = $1", user_id)
+    await _delete_user(db, user_id)
 
 
 @pytest.fixture
