@@ -1,3 +1,4 @@
+import os
 import time
 import uuid
 from datetime import date, datetime, timedelta, timezone
@@ -11,6 +12,9 @@ from app.core.config import get_settings
 from app.main import create_app
 
 API = "/api/progress/v1"
+
+# Тесты не должны обращаться к настоящему брокеру
+os.environ["RABBITMQ_URL"] = ""
 
 
 def make_token(user_id: int, expires_in: int = 3600) -> str:

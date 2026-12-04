@@ -24,6 +24,7 @@ class Settings:
     jwt_algorithm: str
     host: str
     port: int
+    rabbitmq_url: str
 
 
 @lru_cache
@@ -34,4 +35,5 @@ def get_settings() -> Settings:
         jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
         host=os.getenv("HOST", "0.0.0.0"),
         port=int(os.getenv("PORT", "8003")),
+        rabbitmq_url=os.getenv("RABBITMQ_URL", ""),
     )

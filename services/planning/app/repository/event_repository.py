@@ -2,6 +2,8 @@ from datetime import date
 
 import asyncpg
 
+from app.repository import outbox_repository
+
 EVENT_COLUMNS = (
     "event_id, plan_id, title, event_type, event_date, "
     "description, created_at, updated_at"
@@ -81,7 +83,17 @@ async def update_event(
 
 
 async def delete_event(pool: asyncpg.Pool, event_id: int) -> bool:
-    result = await pool.execute(
-        "DELETE FROM planning.events WHERE event_id = $1", event_id
-    )
-    return result == "DELETE 1"
+    """Удаляет событие плана и в той же транзакции записывает сообщение о нём."""
+    async with pool.acquire() as conn, conn.transaction():
+        plan_id = await conn.fetchval(
+            "DELETE FROM planning.events WHERE event_id = $1 RETURNING plan_id",
+            event_id,
+        )
+        if plan_id is None:
+            return False
+        await outbox_repository.add(
+            conn,
+            outbox_repository.EVENT_DELETED,
+            {"plan_id": plan_id, "event_id": event_id},
+        )
+        return True

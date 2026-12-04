@@ -23,6 +23,27 @@ services:
       timeout: 3s
       retries: 10
 
+  # Брокер сообщений. Порт 5672 наружу не открыт: к нему обращаются только сервисы
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    restart: unless-stopped
+    # Постоянное имя узла: от него зависит каталог данных в томе
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Задайте RABBITMQ_USER в .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Задайте RABBITMQ_PASSWORD в .env}
+    ports:
+      # Веб-панель, доступна только с этого компьютера
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
   auth:
     build: ./services/auth
     restart: unless-stopped
@@ -43,6 +64,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-proactive_ed}
       HOST: 0.0.0.0
       PORT: "8002"
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,6 +77,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-proactive_ed}
       HOST: 0.0.0.0
       PORT: "8003"
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
     depends_on:
       postgres:
         condition: service_healthy
@@ -97,3 +120,4 @@ services:
 
 volumes:
   pgdata:
+  rabbitmqdata:

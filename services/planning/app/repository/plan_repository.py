@@ -1,5 +1,7 @@
 import asyncpg
 
+from app.repository import outbox_repository
+
 PLAN_COLUMNS = "plan_id, owner_id, title, description, created_at, updated_at"
 
 _ROLE_EXPR = "CASE WHEN p.owner_id = $2 THEN 'owner' ELSE m.role::text END AS role"
@@ -86,9 +88,19 @@ async def update_plan(
 
 
 async def delete_plan(pool: asyncpg.Pool, plan_id: int, owner_id: int) -> bool:
-    result = await pool.execute(
-        "DELETE FROM planning.plans WHERE plan_id = $1 AND owner_id = $2",
-        plan_id,
-        owner_id,
-    )
-    return result == "DELETE 1"
+    """Удаляет план и в той же транзакции записывает событие.
+
+    Занятия и события плана удаляются каскадом, отдельных событий о них нет.
+    """
+    async with pool.acquire() as conn, conn.transaction():
+        result = await conn.execute(
+            "DELETE FROM planning.plans WHERE plan_id = $1 AND owner_id = $2",
+            plan_id,
+            owner_id,
+        )
+        if result != "DELETE 1":
+            return False
+        await outbox_repository.add(
+            conn, outbox_repository.PLAN_DELETED, {"plan_id": plan_id}
+        )
+        return True

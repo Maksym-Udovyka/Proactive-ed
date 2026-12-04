@@ -2,6 +2,8 @@ from datetime import datetime
 
 import asyncpg
 
+from app.repository import outbox_repository
+
 SESSION_COLUMNS = (
     "study_session_id, plan_id, title, activity_type, "
     "start_time, duration_minutes, created_at, updated_at"
@@ -87,8 +89,18 @@ async def update_session(
 
 
 async def delete_session(pool: asyncpg.Pool, session_id: int) -> bool:
-    result = await pool.execute(
-        "DELETE FROM planning.study_sessions WHERE study_session_id = $1",
-        session_id,
-    )
-    return result == "DELETE 1"
+    """Удаляет занятие и в той же транзакции записывает событие."""
+    async with pool.acquire() as conn, conn.transaction():
+        plan_id = await conn.fetchval(
+            "DELETE FROM planning.study_sessions "
+            "WHERE study_session_id = $1 RETURNING plan_id",
+            session_id,
+        )
+        if plan_id is None:
+            return False
+        await outbox_repository.add(
+            conn,
+            outbox_repository.SESSION_DELETED,
+            {"plan_id": plan_id, "session_id": session_id},
+        )
+        return True

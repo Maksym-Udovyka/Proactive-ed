@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 
 import asyncpg
@@ -5,6 +7,7 @@ from aiohttp import web
 
 from app.api.routes import setup_routes
 from app.core.config import get_settings
+from app.core.relay import run_relay
 from app.core.security import auth_middleware
 
 logger = logging.getLogger("planning")
@@ -21,9 +24,24 @@ async def db_pool_ctx(app: web.Application):
     logger.info("Database pool closed")
 
 
+async def relay_ctx(app: web.Application):
+    """Отправка событий в брокер. Без него сервис работает, события ждут в базе."""
+    url = get_settings().rabbitmq_url
+    if not url:
+        logger.warning("RABBITMQ_URL is not set, events stay in the outbox")
+        yield
+        return
+    task = asyncio.create_task(run_relay(app["db"], url))
+    yield
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
+
 def create_app() -> web.Application:
     app = web.Application(middlewares=[auth_middleware])
     app.cleanup_ctx.append(db_pool_ctx)
+    app.cleanup_ctx.append(relay_ctx)
     setup_routes(app)
     return app
 
