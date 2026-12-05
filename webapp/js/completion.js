@@ -46,7 +46,7 @@ export async function mountCompletion(kind, id, screen, plannedMinutes) {
             }
             if (state.can_edit) button += '<button class="secondary-button" type="button" data-action="unmark">Зняти відмітку</button>';
         } else {
-            text = state.available ? "Ще не виконано." : HINTS[kind];
+            text = state.available || !state.can_edit ? "Ще не виконано." : HINTS[kind];
             if (state.can_edit && state.available) {
                 if (timed) field = minutesField(plannedMinutes || "");
                 button = '<button class="main-button" type="button" data-action="mark">Позначити виконаним</button>';

@@ -8,8 +8,10 @@
      #/plan/5/members            учасники плану                  (НОВЕ)
      #/plan/5/comments           коментарі плану
      #/plan/5/session/new        нова сесія
+     #/session/12                перегляд сесії учасником
      #/session/12/edit           редагування сесії
      #/plan/5/event/new          нова подія
+     #/event/3                   перегляд події учасником
      #/event/3/edit              редагування події
      #/invite/<токен>            вступ за запрошенням            (НОВЕ)
      #/summary                   прогрес за всіма планами
@@ -47,6 +49,8 @@ const routes = [
     { re: /^\/plan\/(\d+)\/members$/, names: ["planId"], load: () => import("./screens/members.js"), fn: "showMembers" },
     { re: /^\/plan\/(\d+)\/comments$/, names: ["planId"], load: () => import("./screens/comments.js"), fn: "showComments" },
     { re: /^\/plan\/(\d+)\/session\/new$/, names: ["planId"], load: () => import("./screens/session.js"), fn: "showSessionForm" },
+    { re: /^\/session\/(\d+)$/, names: ["sessionId"], load: () => import("./screens/details.js"), fn: "showSessionView" },
+    { re: /^\/event\/(\d+)$/, names: ["eventId"], load: () => import("./screens/details.js"), fn: "showEventView" },
     { re: /^\/session\/(\d+)\/edit$/, names: ["sessionId"], load: () => import("./screens/session.js"), fn: "showSessionForm" },
     { re: /^\/plan\/(\d+)\/event\/new$/, names: ["planId"], load: () => import("./screens/event.js"), fn: "showEventForm" },
     { re: /^\/event\/(\d+)\/edit$/, names: ["eventId"], load: () => import("./screens/event.js"), fn: "showEventForm" },

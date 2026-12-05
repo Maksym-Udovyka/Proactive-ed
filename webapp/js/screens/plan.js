@@ -25,9 +25,8 @@ const DONE_MARK = '<span class="done-mark">✓ Виконано</span>';
 
 function sessionItem(session, owner, done) {
     const times = formatTimeRange(session.start_time, session.duration_minutes).split("–");
-    const tag = owner ? "a" : "div";
-    const href = owner ? ' href="#/session/' + session.study_session_id + '/edit"' : "";
-    return `<${tag} class="item item-session${done ? " item-done" : ""}"${href}>
+    const href = "#/session/" + session.study_session_id + (owner ? "/edit" : "");
+    return `<a class="item item-session${done ? " item-done" : ""}" href="${href}">
         <div class="item-time">${escapeHtml(times[0])}<br>${escapeHtml(times[1])}</div>
         <div class="item-body">
             <span class="item-title">${escapeHtml(session.title)}</span>
@@ -35,13 +34,12 @@ function sessionItem(session, owner, done) {
             <span class="item-meta">${escapeHtml(formatDuration(session.duration_minutes))}</span>
             ${done ? DONE_MARK : ""}
         </div>
-    </${tag}>`;
+    </a>`;
 }
 
 function eventItem(event, owner, done) {
-    const tag = owner ? "a" : "div";
-    const href = owner ? ' href="#/event/' + event.event_id + '/edit"' : "";
-    return `<${tag} class="item item-event${done ? " item-done" : ""}"${href}>
+    const href = "#/event/" + event.event_id + (owner ? "/edit" : "");
+    return `<a class="item item-event${done ? " item-done" : ""}" href="${href}">
         <div class="item-time">Подія</div>
         <div class="item-body">
             <span class="item-title">${escapeHtml(event.title)}</span>
@@ -49,7 +47,7 @@ function eventItem(event, owner, done) {
             ${event.description ? `<span class="item-meta">${escapeHtml(event.description)}</span>` : ""}
             ${done ? DONE_MARK : ""}
         </div>
-    </${tag}>`;
+    </a>`;
 }
 
 /* Чи настав час елемента. Лише для вигляду кружка: остаточно вирішує сервер. */

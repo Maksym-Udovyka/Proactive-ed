@@ -7,6 +7,7 @@ import {
     isCurrent, render, setBusy, setTitle, showError, showLoading, showToast
 } from "../ui.js";
 import { mountCompletion } from "../completion.js";
+import { mountComments } from "../comments.js";
 
 function formHtml(event, editing) {
     const options = Object.keys(EVENT_LABELS).map(function (key) {
@@ -72,8 +73,10 @@ export async function showEventForm(params) {
         description: ""
     };
 
-    render((editing ? '<div id="completionBox"></div>' : "") + formHtml(initial, editing));
+    render((editing ? '<div id="completionBox"></div>' : "") + formHtml(initial, editing) +
+        (editing ? '<h3 class="section-title">Коментарі</h3><div id="commentsBox"></div>' : ""));
     if (editing) mountCompletion("event", params.eventId, screen);
+    if (editing) mountComments("event", params.eventId, screen, plan.role);
 
     const form = document.getElementById("eventForm");
     const titleInput = document.getElementById("eTitle");

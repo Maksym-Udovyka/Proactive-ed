@@ -865,3 +865,15 @@ input[type="datetime-local"].field-input::-webkit-date-and-time-value {
 .comment-form { margin-top: 16px; }
 
 .comment-reply .comment-form { margin-top: 0; }
+
+.details-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 14px;
+    border-radius: 14px;
+    background-color: var(--card-bg);
+    border: 1px solid var(--border);
+    overflow-wrap: anywhere;
+}

@@ -10,6 +10,7 @@ import {
     isCurrent, render, setBusy, setTitle, showError, showLoading, showToast
 } from "../ui.js";
 import { mountCompletion } from "../completion.js";
+import { mountComments } from "../comments.js";
 
 const QUICK_DURATIONS = [30, 45, 60, 90, 120];
 
@@ -90,8 +91,10 @@ export async function showSessionForm(params) {
             duration_minutes: 60
         };
 
-    render((editing ? '<div id="completionBox"></div>' : "") + formHtml(initial, editing));
+    render((editing ? '<div id="completionBox"></div>' : "") + formHtml(initial, editing) +
+        (editing ? '<h3 class="section-title">Коментарі</h3><div id="commentsBox"></div>' : ""));
     if (editing) mountCompletion("session", params.sessionId, screen, initial.duration_minutes);
+    if (editing) mountComments("session", params.sessionId, screen, plan.role);
 
     const form = document.getElementById("sessionForm");
     const titleInput = document.getElementById("sTitle");
