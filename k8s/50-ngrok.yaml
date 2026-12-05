@@ -1,0 +1,36 @@
+# ngrok: публічна HTTPS-адреса для Telegram.
+# Безкоштовний домен може тримати лише один тунель: тунель Docker Compose має бути зупинений.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ngrok
+  namespace: proactive-ed
+spec:
+  replicas: 1
+  # Старий тунель закривається до відкриття нового
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ngrok
+  template:
+    metadata:
+      labels:
+        app: ngrok
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: ngrok
+          image: ngrok/ngrok:latest
+          args: ["http", "--url=$(NGROK_DOMAIN)", "gateway:8090"]
+          env:
+            - name: NGROK_AUTHTOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: proactive-ed-secrets
+                  key: NGROK_AUTHTOKEN
+            - name: NGROK_DOMAIN
+              valueFrom:
+                secretKeyRef:
+                  name: proactive-ed-secrets
+                  key: NGROK_DOMAIN

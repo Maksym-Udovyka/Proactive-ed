@@ -1,0 +1,5 @@
+# Окрема область кластера для всіх об'єктів проєкту
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: proactive-ed
