@@ -808,3 +808,60 @@ input[type="datetime-local"].field-input::-webkit-date-and-time-value {
 }
 
 .chart-card + .field-hint { margin-top: 8px; }
+
+/* ---------- Коментарі ---------- */
+.plan-links {
+    display: flex;
+    gap: 12px;
+}
+
+.comment-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.comment {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background-color: var(--card-bg);
+    border: 1px solid var(--border);
+    overflow-wrap: anywhere;
+}
+
+.comment-reply { margin-left: 24px; }
+
+.comment-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.comment-author {
+    color: var(--text-main);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.comment-body {
+    color: var(--text-main);
+    font-size: 15px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+}
+
+.comment-actions {
+    display: flex;
+    gap: 16px;
+}
+
+.comment-delete { color: var(--danger); }
+
+.comment-form { margin-top: 16px; }
+
+.comment-reply .comment-form { margin-top: 0; }

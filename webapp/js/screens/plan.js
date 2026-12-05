@@ -189,12 +189,17 @@ function draw(state) {
         ${plan.description ? `<p class="plan-description">${escapeHtml(plan.description)}</p>` : ""}
         <div class="plan-meta">
             <span class="badge${owner ? " badge-owner" : ""}">${escapeHtml(ROLE_LABELS[plan.role] || plan.role)}</span>
-            <a class="members-link" href="#/plan/${plan.plan_id}/members">Учасники</a>
+            <span class="plan-links">
+                <a class="members-link" href="#/plan/${plan.plan_id}/comments">Коментарі</a>
+                <a class="members-link" href="#/plan/${plan.plan_id}/members">Учасники</a>
+            </span>
         </div>
         ${progressLink(plan.plan_id, state.stats)}
         <div class="tabs" role="tablist">${tabs}</div>
         ${body}
-        ${owner ? "" : '<p class="readonly-note">Ви можете лише переглядати цей план.</p>'}
+        ${owner ? "" : `<p class="readonly-note">${plan.role === "commenter"
+            ? "Ви можете переглядати цей план і залишати коментарі."
+            : "Ви можете лише переглядати цей план."}</p>`}
     `);
 
     document.querySelectorAll(".tab").forEach(function (button) {

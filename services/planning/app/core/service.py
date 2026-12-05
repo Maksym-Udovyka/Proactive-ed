@@ -12,6 +12,7 @@ from app.domain.models import (
     serialize,
 )
 from app.repository import (
+    comment_repository,
     event_repository,
     invite_repository,
     member_repository,
@@ -22,6 +23,8 @@ from app.repository import (
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 100
 MAX_TOKEN_LENGTH = 100
+MAX_COMMENT_LENGTH = 1000
+MAX_DB_ID = 2_147_483_647  # предел INT в PostgreSQL
 
 
 # ---------- ошибки (routes превратит их в HTTP-ответы) ----------
@@ -143,6 +146,30 @@ _EVENT_FIELDS = {
     "description": _description,
 }
 _ROLE_FIELDS = {"role": _role}
+
+
+def _comment_body(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError("body must be a non-empty string")
+    value = value.strip()
+    if len(value) > MAX_COMMENT_LENGTH:
+        raise ValidationError(f"body must be at most {MAX_COMMENT_LENGTH} characters")
+    if "\x00" in value:
+        raise ValidationError("body must not contain null characters")
+    return value
+
+
+def _parent_id(value):
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValidationError("parent_id must be an integer or null")
+    if not 1 <= value <= MAX_DB_ID:
+        raise ValidationError("parent_id is out of range")
+    return value
+
+
+_COMMENT_FIELDS = {"body": _comment_body, "parent_id": _parent_id}
 
 
 def _parse(data, validators: dict, required: tuple, partial: bool) -> dict:
@@ -519,3 +546,94 @@ async def accept_invite(pool, user_id: int, token: str) -> dict:
     if status == "expired":
         raise GoneError("This invite has expired")
     return {"plan_id": plan_id, "role": role}
+
+
+# ---------- комментарии ----------
+# Читают все участники. Пишут владелец и комментатор, отвечает только владелец.
+# Владелец удаляет любой комментарий, комментатор — только свой.
+
+def _can_delete(plan, comment, user_id: int) -> bool:
+    if plan["role"] == "owner":
+        return True
+    return (
+        plan["role"] == PlanRole.COMMENTER.value and comment["author_id"] == user_id
+    )
+
+
+def _comment_response(plan, comment, user_id: int) -> dict:
+    return {
+        **serialize(comment),
+        "author_is_owner": comment["author_id"] == plan["owner_id"],
+        "can_delete": _can_delete(plan, comment, user_id),
+    }
+
+
+async def _comment_target(pool, user_id: int, kind: str, target_id: int):
+    """kind: plan | session | event. Возвращает план и привязку комментария."""
+    if kind == "session":
+        _, plan = await _load_session(pool, user_id, target_id)
+        return plan, {"study_session_id": target_id, "event_id": None}
+    if kind == "event":
+        _, plan = await _load_event(pool, user_id, target_id)
+        return plan, {"study_session_id": None, "event_id": target_id}
+    plan = await _get_plan_or_404(pool, target_id, user_id)
+    return plan, {"study_session_id": None, "event_id": None}
+
+
+async def list_comments(pool, user_id: int, kind: str, target_id: int) -> list[dict]:
+    plan, target = await _comment_target(pool, user_id, kind, target_id)
+    rows = await comment_repository.list_comments(pool, plan["plan_id"], **target)
+    return [_comment_response(plan, row, user_id) for row in rows]
+
+
+async def _check_parent(pool, plan, target: dict, parent_id: int) -> None:
+    """Ответить можно только на комментарий того же объекта и только в один уровень."""
+    parent = await comment_repository.get_comment(pool, parent_id)
+    if (
+        parent is None
+        or parent["plan_id"] != plan["plan_id"]
+        or any(parent[name] != value for name, value in target.items())
+    ):
+        raise NotFoundError("Parent comment not found")
+    if parent["parent_id"] is not None:
+        raise ValidationError("Replies to replies are not allowed")
+
+
+async def create_comment(
+    pool, user_id: int, kind: str, target_id: int, data
+) -> dict:
+    plan, target = await _comment_target(pool, user_id, kind, target_id)
+    if plan["role"] not in ("owner", PlanRole.COMMENTER.value):
+        raise ForbiddenError("Your role does not allow commenting")
+    fields = _parse(data, _COMMENT_FIELDS, required=("body",), partial=False)
+    parent_id = fields.get("parent_id")
+    if parent_id is not None:
+        if plan["role"] != "owner":
+            raise ForbiddenError("Only the plan owner can reply to comments")
+        await _check_parent(pool, plan, target, parent_id)
+    try:
+        row = await comment_repository.create_comment(
+            pool,
+            plan["plan_id"],
+            user_id,
+            fields["body"],
+            parent_id=parent_id,
+            **target,
+        )
+    except asyncpg.ForeignKeyViolationError:
+        # объект или родительский комментарий успели удалить
+        raise NotFoundError("Comment target not found")
+    return _comment_response(plan, row, user_id)
+
+
+async def delete_comment(pool, user_id: int, comment_id: int) -> None:
+    comment = await comment_repository.get_comment(pool, comment_id)
+    if comment is None:
+        raise NotFoundError("Comment not found")
+    plan = await plan_repository.get_plan(pool, comment["plan_id"], user_id)
+    if plan is None:
+        raise NotFoundError("Comment not found")
+    if not _can_delete(plan, comment, user_id):
+        raise ForbiddenError("You cannot delete this comment")
+    if not await comment_repository.delete_comment(pool, comment_id):
+        raise NotFoundError("Comment not found")

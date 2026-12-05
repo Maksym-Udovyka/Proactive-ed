@@ -6,6 +6,7 @@
      #/plan/5                    сторінка плану
      #/plan/5/edit               редагування плану
      #/plan/5/members            учасники плану                  (НОВЕ)
+     #/plan/5/comments           коментарі плану
      #/plan/5/session/new        нова сесія
      #/session/12/edit           редагування сесії
      #/plan/5/event/new          нова подія
@@ -44,6 +45,7 @@ const routes = [
     { re: /^\/plan\/(\d+)$/, names: ["planId"], load: () => import("./screens/plan.js"), fn: "showPlan" },
     { re: /^\/plan\/(\d+)\/edit$/, names: ["planId"], load: () => import("./screens/plans.js"), fn: "showPlanForm" },
     { re: /^\/plan\/(\d+)\/members$/, names: ["planId"], load: () => import("./screens/members.js"), fn: "showMembers" },
+    { re: /^\/plan\/(\d+)\/comments$/, names: ["planId"], load: () => import("./screens/comments.js"), fn: "showComments" },
     { re: /^\/plan\/(\d+)\/session\/new$/, names: ["planId"], load: () => import("./screens/session.js"), fn: "showSessionForm" },
     { re: /^\/session\/(\d+)\/edit$/, names: ["sessionId"], load: () => import("./screens/session.js"), fn: "showSessionForm" },
     { re: /^\/plan\/(\d+)\/event\/new$/, names: ["planId"], load: () => import("./screens/event.js"), fn: "showEventForm" },

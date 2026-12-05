@@ -125,6 +125,12 @@ export const planning = {
     updateEvent: (id, data) => request("PATCH", `/events/${id}`, data),
     deleteEvent: (id) => request("DELETE", `/events/${id}`),
 
+    /* коментарі; kind: "plan" | "session" | "event" */
+    listComments: (kind, id) => request("GET", `/${kind}s/${id}/comments`),
+    createComment: (kind, id, body, parentId) => request("POST", `/${kind}s/${id}/comments`,
+        parentId ? { body: body, parent_id: parentId } : { body: body }),
+    deleteComment: (id) => request("DELETE", `/comments/${id}`),
+
     /* учасники (НОВЕ) */
     listMembers: (planId) => request("GET", `/plans/${planId}/members`),
     updateMemberRole: (planId, userId, role) =>

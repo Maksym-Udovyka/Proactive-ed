@@ -290,6 +290,67 @@ async def accept_invite(request: web.Request) -> web.Response:
     return web.json_response(result)
 
 
+# ---------- комментарии ----------
+
+@handle_errors
+async def list_plan_comments(request: web.Request) -> web.Response:
+    result = await service.list_comments(
+        _pool(request), _user(request), "plan", _id(request, "plan_id")
+    )
+    return web.json_response(result)
+
+
+@handle_errors
+async def create_plan_comment(request: web.Request) -> web.Response:
+    data = await _read_json(request)
+    result = await service.create_comment(
+        _pool(request), _user(request), "plan", _id(request, "plan_id"), data
+    )
+    return web.json_response(result, status=201)
+
+
+@handle_errors
+async def list_session_comments(request: web.Request) -> web.Response:
+    result = await service.list_comments(
+        _pool(request), _user(request), "session", _id(request, "session_id")
+    )
+    return web.json_response(result)
+
+
+@handle_errors
+async def create_session_comment(request: web.Request) -> web.Response:
+    data = await _read_json(request)
+    result = await service.create_comment(
+        _pool(request), _user(request), "session", _id(request, "session_id"), data
+    )
+    return web.json_response(result, status=201)
+
+
+@handle_errors
+async def list_event_comments(request: web.Request) -> web.Response:
+    result = await service.list_comments(
+        _pool(request), _user(request), "event", _id(request, "event_id")
+    )
+    return web.json_response(result)
+
+
+@handle_errors
+async def create_event_comment(request: web.Request) -> web.Response:
+    data = await _read_json(request)
+    result = await service.create_comment(
+        _pool(request), _user(request), "event", _id(request, "event_id"), data
+    )
+    return web.json_response(result, status=201)
+
+
+@handle_errors
+async def delete_comment(request: web.Request) -> web.Response:
+    await service.delete_comment(
+        _pool(request), _user(request), _id(request, "comment_id")
+    )
+    return web.Response(status=204)
+
+
 # ---------- регистрация маршрутов ----------
 
 def setup_routes(app: web.Application) -> None:
@@ -336,3 +397,12 @@ def setup_routes(app: web.Application) -> None:
     )
     router.add_get(p + "/invites/{token}", get_invite_preview)
     router.add_post(p + "/invites/{token}/accept", accept_invite)
+
+    # комментарии
+    router.add_get(p + r"/plans/{plan_id:\d+}/comments", list_plan_comments)
+    router.add_post(p + r"/plans/{plan_id:\d+}/comments", create_plan_comment)
+    router.add_get(p + r"/sessions/{session_id:\d+}/comments", list_session_comments)
+    router.add_post(p + r"/sessions/{session_id:\d+}/comments", create_session_comment)
+    router.add_get(p + r"/events/{event_id:\d+}/comments", list_event_comments)
+    router.add_post(p + r"/events/{event_id:\d+}/comments", create_event_comment)
+    router.add_delete(p + r"/comments/{comment_id:\d+}", delete_comment)
