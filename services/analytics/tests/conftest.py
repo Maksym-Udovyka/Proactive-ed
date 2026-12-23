@@ -26,7 +26,7 @@ def at(day: str, hour: int = 12) -> datetime:
 
 
 async def _create_user(conn) -> int:
-    # отрицательные telegram_id не пересекаются с id реальных пользователей
+    
     telegram_id = -(1 + uuid.uuid4().int % 10**12)
     return await conn.fetchval(
         "INSERT INTO auth.users (telegram_id, first_name) VALUES ($1, 'Test') "
