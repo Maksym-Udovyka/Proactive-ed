@@ -21,7 +21,7 @@ def codes(body: dict) -> list[str]:
     return [item["code"] for item in body["recommendations"]]
 
 
-# ---------- динамика и серии ----------
+
 
 async def test_weekly_series_and_change(client, db, auth_headers, user, plan):
     for weeks_ago, minutes in ((2, 30), (1, 50)):
