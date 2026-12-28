@@ -113,7 +113,6 @@ async def test_cannot_share_foreign_plan_or_revoke_foreign_link(
     assert (await client.delete(url, headers=auth_headers)).status == 404
     assert await report(client, auth_headers, "shares") == []
 
-
 @pytest.mark.parametrize(
     "body",
     [
