@@ -16,7 +16,7 @@ async def create_task(client, headers, url, **fields):
     return await client.post(url, json={"title": "t", **fields}, headers=headers)
 
 
-# ---------- занятия ----------
+
 
 async def test_mark_without_body_uses_planned(client, db, auth_headers, plan):
     url = session_url(await add_session(db, plan["plan_id"], minutes=60))
