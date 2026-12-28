@@ -19,7 +19,6 @@ async def task(client, auth_headers, plan):
 def task_url(task: dict) -> str:
     return f"{API}/tasks/{task['task_id']}"
 
-
 async def history(client, headers, task) -> list[tuple]:
     response = await client.get(f"{task_url(task)}/history", headers=headers)
     assert response.status == 200
@@ -37,7 +36,7 @@ async def test_status_changes_are_recorded(client, auth_headers, task):
             task_url(task), json={"status": status}, headers=auth_headers
         )
         assert response.status == 200
-    # изменение названия или тот же статус записи не добавляют
+    
     await client.patch(task_url(task), json={"title": "New"}, headers=auth_headers)
     await client.patch(task_url(task), json={"status": "done"}, headers=auth_headers)
     assert await history(client, auth_headers, task) == [
