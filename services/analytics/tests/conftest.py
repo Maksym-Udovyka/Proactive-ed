@@ -13,7 +13,6 @@ from app.main import create_app
 API = "/api/analytics/v1"
 ZONE = ZoneInfo("Europe/Kyiv")
 
-
 def make_token(user_id: int, expires_in: int = 3600) -> str:
     settings = get_settings()
     payload = {"sub": str(user_id), "exp": int(time.time()) + expires_in}
