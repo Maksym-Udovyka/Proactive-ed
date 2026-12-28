@@ -13,7 +13,7 @@ def event_url(event_id: int) -> str:
     return f"{API}/events/{event_id}/completion"
 
 
-# ---------- занятия ----------
+
 
 async def test_owner_marks_started_session(client, db, auth_headers, plan, user):
     session_id = await add_session(db, plan["plan_id"], minutes=45)
