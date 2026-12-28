@@ -59,7 +59,6 @@ async def test_personal_task_cannot_use_plan_or_session(client, db, auth_headers
     )
     assert response.status == 400
 
-
 async def test_all_tasks_and_summary(client, auth_headers, plan):
     await create_personal(client, auth_headers, status="done")
     await client.post(
