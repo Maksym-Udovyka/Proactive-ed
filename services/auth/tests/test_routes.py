@@ -7,7 +7,6 @@ from tests.helpers import make_init_data
 BOT = "123456:TEST-TOKEN"
 USER = {"id": 42, "first_name": "Іван", "username": "ivan", "language_code": "uk"}
 
-
 class FakeRepo:
     def __init__(self):
         self.users = {}
