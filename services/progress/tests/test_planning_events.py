@@ -8,7 +8,6 @@ from app.core.config import get_settings
 from app.core.consumer import process_message, run_consumer
 from app.core.events import BadMessage, handle
 
-
 @pytest.fixture
 async def pool():
     pool = await asyncpg.create_pool(get_settings().database_url, min_size=1, max_size=2)
