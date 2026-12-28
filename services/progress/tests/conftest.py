@@ -13,7 +13,7 @@ from app.main import create_app
 
 API = "/api/progress/v1"
 
-# Тесты не должны обращаться к настоящему брокеру
+
 os.environ["RABBITMQ_URL"] = ""
 
 
