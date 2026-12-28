@@ -5,7 +5,7 @@ from conftest import (
     complete_session, statistics,
 )
 
-# Прошедшая неделя: понедельник 2 марта - воскресенье 8 марта 2026
+
 WEEK = {"period": "week", "date": "2026-03-04"}
 
 
