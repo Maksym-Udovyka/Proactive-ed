@@ -7,7 +7,6 @@ from app.core.periods import get_zone, parse_period
 
 ZONE = get_zone("Europe/Kyiv")
 
-
 @pytest.mark.parametrize(
     "query, start, end",
     [
