@@ -49,7 +49,6 @@ async def test_goal_achieved(client, db, auth_headers, plan, metric):
     assert goal["state"] == "achieved"
     assert goal["percent"] == 100
 
-
 async def test_overdue_goal(client, auth_headers, plan):
     yesterday = (today() - timedelta(days=1)).isoformat()
     goal = await create_goal(client, auth_headers, plan, deadline=yesterday)
