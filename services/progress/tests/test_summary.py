@@ -46,7 +46,6 @@ async def test_deleted_session_is_not_counted(client, db, auth_headers, plan):
     body = await (await client.get(progress_url(plan), headers=auth_headers)).json()
     assert body["sessions"] == {"done": 0, "total": 0, "percent": 0}
 
-
 async def test_summary_includes_member_plans(
     client, db, auth_headers, other_headers, plan, other_user
 ):
