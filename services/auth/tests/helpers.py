@@ -6,7 +6,6 @@ from urllib.parse import urlencode
 
 
 def make_init_data(bot_token: str, user: dict, auth_date: int | None = None) -> str:
-   
     params = {
         "auth_date": str(auth_date if auth_date is not None else int(time.time())),
         "query_id": "AAHtest",
