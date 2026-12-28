@@ -9,7 +9,6 @@ from tests.helpers import make_init_data
 BOT = "123456:TEST-TOKEN"
 USER = {"id": 42, "first_name": "Іван", "username": "ivan", "language_code": "uk"}
 
-
 def test_valid_init_data():
     assert verify_telegram_init_data(make_init_data(BOT, USER), BOT)["id"] == 42
 
